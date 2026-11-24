@@ -1,11 +1,14 @@
 package com.emp.mng.config;
 
 import com.emp.mng.security.jwt.JwtAuthenticationFilter;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.AllArgsConstructor;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -14,6 +17,9 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+
+import java.time.OffsetDateTime;
+import java.util.Map;
 
 @Configuration
 @EnableWebSecurity
@@ -35,19 +41,39 @@ public class SecurityConfig {
                                 SessionCreationPolicy.STATELESS
                         )
                 )
+//                .exceptionHandling(exception -> exception
+//                        .authenticationEntryPoint((request, response, authException) ->
+//                                response.sendError(
+//                                        HttpServletResponse.SC_UNAUTHORIZED,
+//                                        "Unauthorized"
+//                                )
+//                        )
+//                        .accessDeniedHandler((request, response, accessDeniedException) ->
+//                                response.sendError(
+//                                        HttpServletResponse.SC_FORBIDDEN,
+//                                        "Forbidden"
+//                                )
+//                        )
+//                )
+
                 .exceptionHandling(exception -> exception
-                        .authenticationEntryPoint((request, response, authException) ->
-                                response.sendError(
-                                        HttpServletResponse.SC_UNAUTHORIZED,
-                                        "Unauthorized"
-                                )
-                        )
-                        .accessDeniedHandler((request, response, accessDeniedException) ->
-                                response.sendError(
-                                        HttpServletResponse.SC_FORBIDDEN,
-                                        "Forbidden"
-                                )
-                        )
+                        .accessDeniedHandler((request, response, ex) -> {
+
+                            response.setStatus(HttpStatus.FORBIDDEN.value());
+                            response.setContentType("application/json");
+
+                            Map<String, Object> errorResponse = Map.of(
+                                    "timestamp", OffsetDateTime.now(),
+                                    "status", 403,
+                                    "error", "Forbidden",
+                                    "message", "You do not have permission to access this resource."
+                            );
+
+                            new ObjectMapper().writeValue(
+                                    response.getOutputStream(),
+                                    errorResponse
+                            );
+                        })
                 )
 //                // Endpoint authorization
 //                .authorizeHttpRequests(auth -> auth
@@ -58,6 +84,7 @@ public class SecurityConfig {
 //                )
 
                 .authorizeHttpRequests(auth -> auth
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(
                                 "/api/auth/login",
                                 "/api/auth/refresh",
@@ -95,5 +122,10 @@ public class SecurityConfig {
         registration.setEnabled(false);
 
         return registration;
+    }
+
+    @Bean
+    public ObjectMapper objectMapper() {
+        return new ObjectMapper();
     }
 }
