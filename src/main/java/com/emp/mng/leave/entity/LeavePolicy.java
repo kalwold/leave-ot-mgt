@@ -4,6 +4,8 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -77,6 +79,7 @@ public class LeavePolicy {
     @Column(name = "designated_approver_user_id")
     private Long designatedApproverUserId;
 
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "eligibility_rules", nullable = false, columnDefinition = "jsonb")
     private String eligibilityRules;
 
