@@ -74,6 +74,23 @@ public class SecurityConfig {
                                     errorResponse
                             );
                         })
+                        .accessDeniedHandler((request, response, ex) -> {
+
+                            response.setStatus(HttpStatus.FORBIDDEN.value());
+                            response.setContentType("application/json");
+
+                            Map<String, Object> errorResponse = Map.of(
+                                    "timestamp", OffsetDateTime.now(),
+                                    "status", 403,
+                                    "error", "Forbidden",
+                                    "message", "You do not have permission to access this resource."
+                            );
+
+                            new ObjectMapper().writeValue(
+                                    response.getOutputStream(),
+                                    errorResponse
+                            );
+                        })
                 )
 //                // Endpoint authorization
 //                .authorizeHttpRequests(auth -> auth

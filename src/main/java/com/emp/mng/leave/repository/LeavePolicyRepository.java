@@ -21,18 +21,48 @@ public interface LeavePolicyRepository extends JpaRepository<LeavePolicy, Long> 
             java.time.LocalDate effectiveFrom
     );
 
+//    @Query("""
+//    SELECT CASE WHEN COUNT(p) > 0 THEN true ELSE false END
+//    FROM LeavePolicy p
+//
+//       WHERE p.leaveType.id = :leaveTypeId
+//            AND p.id <> COALESCE(:excludeId, -1)
+//            AND p.effectiveFrom <= COALESCE(:effectiveTo, :effectiveFrom)
+//            AND (p.effectiveTo IS NULL OR p.effectiveTo >= :effectiveFrom)
+//""")
+//    boolean existsOverlappingPolicy(
+//            @Param("leaveTypeId") Long leaveTypeId,
+//            @Param("effectiveFrom") LocalDate effectiveFrom,
+//            @Param("effectiveTo") LocalDate effectiveTo,
+//            @Param("excludeId") Long excludeId
+//    );
+
     @Query("""
     SELECT CASE WHEN COUNT(p) > 0 THEN true ELSE false END
     FROM LeavePolicy p
     WHERE p.leaveType.id = :leaveTypeId
-      AND (:excludeId IS NULL OR p.id <> :excludeId)
-      AND (:effectiveTo IS NULL OR p.effectiveFrom <= :effectiveTo)
+      AND p.id <> :excludeId
+      AND p.effectiveFrom <= :effectiveTo
       AND (p.effectiveTo IS NULL OR p.effectiveTo >= :effectiveFrom)
 """)
-    boolean existsOverlappingPolicy(
+    boolean existsOverlappingPolicyWithEndDate(
             @Param("leaveTypeId") Long leaveTypeId,
             @Param("effectiveFrom") LocalDate effectiveFrom,
             @Param("effectiveTo") LocalDate effectiveTo,
+            @Param("excludeId") Long excludeId
+    );
+
+
+    @Query("""
+    SELECT CASE WHEN COUNT(p) > 0 THEN true ELSE false END
+    FROM LeavePolicy p
+    WHERE p.leaveType.id = :leaveTypeId
+      AND p.id <> :excludeId
+      AND (p.effectiveTo IS NULL OR p.effectiveTo >= :effectiveFrom)
+""")
+    boolean existsOverlappingPolicyWithoutEndDate(
+            @Param("leaveTypeId") Long leaveTypeId,
+            @Param("effectiveFrom") LocalDate effectiveFrom,
             @Param("excludeId") Long excludeId
     );
 }

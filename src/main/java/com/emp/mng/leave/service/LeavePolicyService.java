@@ -6,12 +6,17 @@ import com.emp.mng.leave.entity.LeavePolicy;
 import com.emp.mng.leave.entity.LeaveType;
 import com.emp.mng.leave.repository.LeavePolicyRepository;
 import com.emp.mng.leave.repository.LeaveTypeRepository;
+import com.emp.mng.user.entity.User;
+import com.emp.mng.user.entity.UserRole;
+import com.emp.mng.user.repository.UserRepository;
+import com.emp.mng.user.repository.UserRoleRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 @Service
@@ -20,6 +25,8 @@ import java.util.List;
 public class LeavePolicyService {
     private final LeaveTypeRepository leaveTypeRepository;
     private final LeavePolicyRepository leavePolicyRepository;
+    private final UserRepository userRepository;
+    private final UserRoleRepository userRoleRepository;
 
     public LeavePolicyResponse createLeavePolicy(LeavePolicyRequest request){
         LeaveType leaveType = leaveTypeRepository.findById(request.getLeaveTypeId())
@@ -39,16 +46,45 @@ public class LeavePolicyService {
                     "Effective to date cannot be before effective from date"
             );
         }
-        if (leavePolicyRepository.existsByLeaveType_IdAndEffectiveFrom(
-                request.getLeaveTypeId(),
-                request.getEffectiveFrom())) {
+//        boolean overlapping = leavePolicyRepository.existsOverlappingPolicy(
+//                request.getLeaveTypeId(),
+//                request.getEffectiveFrom(),
+//                request.getEffectiveTo(),
+//                null
+//        );
+//
+//        if (overlapping) {
+//            throw new ResponseStatusException(
+//                    HttpStatus.CONFLICT,
+//                    "Another policy already exists for this leave type during the specified period"
+//            );
+//
+//        }
+        boolean overlapping;
 
+        if (request.getEffectiveTo() == null) {
+            overlapping = leavePolicyRepository.existsOverlappingPolicyWithoutEndDate(
+                    request.getLeaveTypeId(),
+                    request.getEffectiveFrom(),
+                    -1L
+            );
+        } else {
+            overlapping = leavePolicyRepository.existsOverlappingPolicyWithEndDate(
+                    request.getLeaveTypeId(),
+                    request.getEffectiveFrom(),
+                    request.getEffectiveTo(),
+                    -1L
+            );
+        }
+
+        if (overlapping) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
-                    "A policy for this leave type already exists with the same effective from date"
+                    "Another policy already exists for this leave type during the specified period"
             );
         }
         validatePolicy(request, leaveType);
+        validateDesignatedApprover(request, leaveType);
         LeavePolicy policy = new LeavePolicy();
         policy.setLeaveType(leaveType);
         policy.setEffectiveFrom(request.getEffectiveFrom());
@@ -98,8 +134,68 @@ public class LeavePolicyService {
                         "Accrual frequency, accrual day and accrual start rule are required when accrual is enabled"
                 );
             }
+            if (request.getAccrualDay() < 1 || request.getAccrualDay() > 31) {
+
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Accrual day must be between 1 and 31"
+                );
+            }
+            if (!"MONTHLY".equalsIgnoreCase(request.getAccrualFrequency())) {
+
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Only MONTHLY accrual frequency is currently supported"
+                );
+            }
+
+            if (!"NEXT_ACCRUAL_DATE".equalsIgnoreCase(request.getAccrualStartRule())) {
+
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Only NEXT_ACCRUAL_DATE accrual start rule is currently supported"
+                );
+            }
+
+
         }
 
+        if (Boolean.TRUE.equals(request.getAccrualEnabled())
+                && request.getEntitlementDays() == null) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Entitlement days are required when accrual is enabled"
+            );
+        }
+
+        if (request.getMaximumBalanceDays() != null
+                && request.getEntitlementDays() != null
+                && request.getMaximumBalanceDays().compareTo(request.getEntitlementDays()) < 0) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Maximum balance cannot be less than the annual entitlement"
+            );
+        }
+        if (request.getEffectiveTo() != null
+                && request.getEffectiveFrom().isAfter(request.getEffectiveTo()))
+                 {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Effective to can not be before Effective From"
+            );
+        }
+        if (request.getCarryForwardDays() != null
+                && request.getCarryForwardDays().compareTo(BigDecimal.ZERO) > 0
+                && request.getCarryForwardExpiryMonths() == null) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Carry-forward expiry months are required when carry-forward days are configured"
+            );
+        }
         if ("UNPAID".equalsIgnoreCase(leaveType.getCode())
                 && Boolean.TRUE.equals(request.getPaid())) {
 
@@ -116,6 +212,73 @@ public class LeavePolicyService {
                     HttpStatus.BAD_REQUEST,
                     "Compensatory leave balance is earned through overtime, not leave policy accrual"
             );
+        }
+
+//        if (!"MANAGER".equalsIgnoreCase(request.getApprovalMode())
+//                && !"ADMIN".equalsIgnoreCase(request.getApprovalMode())
+//                && !"DESIGNATED".equalsIgnoreCase(request.getApprovalMode())) {
+//
+//            throw new ResponseStatusException(
+//                    HttpStatus.BAD_REQUEST,
+//                    "Approval mode must be MANAGER, ADMIN or DESIGNATED"
+//            );
+//        }
+
+        if (!"MANAGER".equalsIgnoreCase(request.getApprovalMode())
+                && !"ADMIN".equalsIgnoreCase(request.getApprovalMode())
+                && !"SINGLE_DESIGNATED".equalsIgnoreCase(request.getApprovalMode())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Approval mode must be MANAGER, ADMIN or SINGLE_DESIGNATED"
+            );
+        }
+
+        if ("SINGLE_DESIGNATED".equalsIgnoreCase(request.getApprovalMode())
+                && request.getDesignatedApproverUserId() == null) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Designated approver user ID is required for SINGLE_DESIGNATED approval mode"
+            );
+        }
+    }
+    private void validateDesignatedApprover(LeavePolicyRequest request, LeaveType leaveType) {
+
+        if (!"SINGLE_DESIGNATED".equalsIgnoreCase(request.getApprovalMode())) {
+            return;
+        }
+
+        Long approverId = request.getDesignatedApproverUserId();
+
+        User approver = userRepository.findById(approverId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Designated approver user does not exist"
+                ));
+
+        if (!Boolean.TRUE.equals(approver.getActive())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Designated approver account is inactive"
+            );
+        }
+
+        if ("UNPAID".equalsIgnoreCase(leaveType.getCode())) {
+
+            List<UserRole> userRoles = userRoleRepository.findAllByUser_Id(approverId);
+
+            boolean isManager = userRoles.stream()
+                    .anyMatch(userRole ->
+                            "MANAGER".equalsIgnoreCase(userRole.getRole().getRoleCode())
+                    );
+
+            if (!isManager) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Designated approver for unpaid leave must have the MANAGER role"
+                );
+            }
         }
     }
     private LeavePolicyResponse mapToResponse(LeavePolicy policy) {
@@ -235,22 +398,47 @@ public class LeavePolicyService {
             );
         }
 
-        boolean duplicateEffectiveDate = leavePolicyRepository
-                .findAllByLeaveType_Id(request.getLeaveTypeId())
-                .stream()
-                .anyMatch(existing ->
-                        !existing.getId().equals(id)
-                                && existing.getEffectiveFrom().equals(request.getEffectiveFrom())
-                );
+//        boolean duplicateEffectiveDate = leavePolicyRepository
+//                .findAllByLeaveType_Id(request.getLeaveTypeId())
+//                .stream()
+//                .anyMatch(existing ->
+//                        !existing.getId().equals(id)
+//                                && existing.getEffectiveFrom().equals(request.getEffectiveFrom())
+//                );
+//
+//        if (duplicateEffectiveDate) {
+//            throw new ResponseStatusException(
+//                    HttpStatus.CONFLICT,
+//                    "A policy for this leave type already exists with the same effective from date"
+//            );
+//        }
 
-        if (duplicateEffectiveDate) {
+        boolean overlapping;
+
+        if (request.getEffectiveTo() == null) {
+            overlapping = leavePolicyRepository.existsOverlappingPolicyWithoutEndDate(
+                    request.getLeaveTypeId(),
+                    request.getEffectiveFrom(),
+                    id
+            );
+        } else {
+            overlapping = leavePolicyRepository.existsOverlappingPolicyWithEndDate(
+                    request.getLeaveTypeId(),
+                    request.getEffectiveFrom(),
+                    request.getEffectiveTo(),
+                    id
+            );
+        }
+
+        if (overlapping) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
-                    "A policy for this leave type already exists with the same effective from date"
+                    "Another policy already exists for this leave type during the specified period"
             );
         }
 
         validatePolicy(request, leaveType);
+        validateDesignatedApprover(request, leaveType);
 
         policy.setLeaveType(leaveType);
         policy.setEffectiveFrom(request.getEffectiveFrom());
@@ -298,4 +486,6 @@ public class LeavePolicyService {
 
         return mapToResponse(updatedPolicy);
     }
+
+
 }
