@@ -65,4 +65,18 @@ public interface LeavePolicyRepository extends JpaRepository<LeavePolicy, Long> 
             @Param("effectiveFrom") LocalDate effectiveFrom,
             @Param("excludeId") Long excludeId
     );
+
+    @Query("""
+    SELECT p
+    FROM LeavePolicy p
+    WHERE p.leaveType.id = :leaveTypeId
+      AND p.active = true
+      AND p.effectiveFrom <= :startDate
+      AND (p.effectiveTo IS NULL OR p.effectiveTo >= :endDate)
+""")
+    Optional<LeavePolicy> findApplicablePolicy(
+            @Param("leaveTypeId") Long leaveTypeId,
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate
+    );
 }

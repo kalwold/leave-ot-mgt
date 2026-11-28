@@ -2,6 +2,7 @@
 package com.emp.mng.leave.entity;
 
 import com.emp.mng.employee.entity.Employee;
+import com.emp.mng.user.entity.User;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -69,6 +70,9 @@ public class LeaveRequest {
 
     @Column(nullable = false, length = 25)
     private String status = "DRAFT";
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "submitted_by_user_id")
+    private User submittedBy;
 
     @Column(name = "submitted_at")
     private OffsetDateTime submittedAt;
