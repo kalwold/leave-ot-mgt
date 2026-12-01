@@ -79,4 +79,32 @@ public interface LeavePolicyRepository extends JpaRepository<LeavePolicy, Long> 
             @Param("startDate") LocalDate startDate,
             @Param("endDate") LocalDate endDate
     );
+
+    @Query("""
+    SELECT p
+    FROM LeavePolicy p
+    WHERE p.active = true
+      AND p.accrualEnabled = true
+      AND p.accrualFrequency = 'MONTHLY'
+      AND p.effectiveFrom <= :accrualDate
+      AND (p.effectiveTo IS NULL OR p.effectiveTo >= :accrualDate)
+""")
+    List<LeavePolicy> findMonthlyAccrualPolicies(
+            @Param("accrualDate") LocalDate accrualDate
+    );
+
+
+    @Query("""
+    SELECT p
+    FROM LeavePolicy p
+    WHERE p.active = true
+      AND p.accrualEnabled = true
+      AND p.accrualFrequency = 'MONTHLY'
+      AND p.effectiveFrom <= :endDate
+      AND (p.effectiveTo IS NULL OR p.effectiveTo >= :startDate)
+""")
+    List<LeavePolicy> findMonthlyAccrualPoliciesForPeriod(
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate
+    );
 }
