@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -96,5 +97,34 @@ public interface LeaveTransactionRepository
     List<LeaveTransaction> findExpiredAccrualsForUpdate(
             @Param("asOfDate") LocalDate asOfDate
     );
+    List<LeaveTransaction>
+    findAllByTransactionTypeAndTransactionDateBetweenOrderByEmployee_IdAscTransactionDateAscIdAsc(
+            String transactionType,
+            LocalDate startDate,
+            LocalDate endDate
+    );
+    @Query("""
+    SELECT COALESCE(SUM(t.quantity), 0)
+    FROM LeaveTransaction t
+    WHERE t.sourceTransaction.id = :sourceTransactionId
+      AND t.transactionType = :transactionType
+""")
+    BigDecimal sumBySourceTransactionAndType(
+            @Param("sourceTransactionId") Long sourceTransactionId,
+            @Param("transactionType") String transactionType
+    );
 
+    @Query("""
+    SELECT t
+    FROM LeaveTransaction t
+    WHERE t.transactionType IN :transactionTypes
+      AND t.transactionDate <= :asOfDate
+      AND (t.expiresOn IS NULL OR t.expiresOn >= :asOfDate)
+    ORDER BY t.employee.id, t.leaveType.id,
+             t.transactionDate, t.id
+""")
+    List<LeaveTransaction> findEligibleSourcesForCarryForward(
+            @Param("transactionTypes") List<String> transactionTypes,
+            @Param("asOfDate") LocalDate asOfDate
+    );
 }
