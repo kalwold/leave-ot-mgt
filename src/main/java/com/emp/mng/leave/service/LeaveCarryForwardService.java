@@ -146,17 +146,30 @@ public class LeaveCarryForwardService {
                                         source.getId(),
                                         leaveYearEnd
                                 );
-
+//
+//                BigDecimal carriedOut =
+//                        transactionRepository.sumBySourceTransactionAndType(
+//                                source.getId(),
+//                                "CARRY_FORWARD_OUT"
+//                        );
+//
+//                BigDecimal previouslyExpired =
+//                        transactionRepository.sumBySourceTransactionAndType(
+//                                source.getId(),
+//                                "EXPIRY"
+//                        );
                 BigDecimal carriedOut =
                         transactionRepository.sumBySourceTransactionAndType(
                                 source.getId(),
-                                "CARRY_FORWARD_OUT"
+                                "CARRY_FORWARD_OUT",
+                                leaveYearEnd
                         );
 
                 BigDecimal previouslyExpired =
                         transactionRepository.sumBySourceTransactionAndType(
                                 source.getId(),
-                                "EXPIRY"
+                                "EXPIRY",
+                                leaveYearEnd
                         );
 
                 if (allocated == null) allocated = BigDecimal.ZERO;

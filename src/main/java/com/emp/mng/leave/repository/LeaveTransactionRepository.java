@@ -103,16 +103,28 @@ public interface LeaveTransactionRepository
             LocalDate startDate,
             LocalDate endDate
     );
-    @Query("""
+//    @Query("""
+//    SELECT COALESCE(SUM(t.quantity), 0)
+//    FROM LeaveTransaction t
+//    WHERE t.sourceTransaction.id = :sourceTransactionId
+//      AND t.transactionType = :transactionType
+//""")
+//    BigDecimal sumBySourceTransactionAndType(
+//            @Param("sourceTransactionId") Long sourceTransactionId,
+//            @Param("transactionType") String transactionType
+//    );
+@Query("""
     SELECT COALESCE(SUM(t.quantity), 0)
     FROM LeaveTransaction t
     WHERE t.sourceTransaction.id = :sourceTransactionId
       AND t.transactionType = :transactionType
+      AND t.transactionDate <= :asOfDate
 """)
-    BigDecimal sumBySourceTransactionAndType(
-            @Param("sourceTransactionId") Long sourceTransactionId,
-            @Param("transactionType") String transactionType
-    );
+BigDecimal sumBySourceTransactionAndType(
+        @Param("sourceTransactionId") Long sourceTransactionId,
+        @Param("transactionType") String transactionType,
+        @Param("asOfDate") LocalDate asOfDate
+);
 
     @Query("""
     SELECT t
