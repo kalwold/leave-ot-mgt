@@ -44,7 +44,6 @@ public interface LeaveTransactionAllocationRepository extends JpaRepository<Leav
     BigDecimal sumAllocatedDaysByAccrualTransactionId(
             @Param("accrualTransactionId") Long accrualTransactionId
     );
-
     @Query("""
     SELECT COALESCE(SUM(
         CASE
