@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 
 public interface LeaveTransactionAllocationRepository extends JpaRepository<LeaveTransactionAllocation, Long> {
@@ -42,5 +43,22 @@ public interface LeaveTransactionAllocationRepository extends JpaRepository<Leav
 """)
     BigDecimal sumAllocatedDaysByAccrualTransactionId(
             @Param("accrualTransactionId") Long accrualTransactionId
+    );
+
+    @Query("""
+    SELECT COALESCE(SUM(
+        CASE
+            WHEN a.usageTransaction.transactionType = 'REVERSAL'
+                THEN -a.allocatedDays
+            ELSE a.allocatedDays
+        END
+    ), 0)
+    FROM LeaveTransactionAllocation a
+    WHERE a.accrualTransaction.id = :accrualTransactionId
+      AND a.usageTransaction.transactionDate <= :asOfDate
+""")
+    BigDecimal sumAllocatedDaysByAccrualTransactionIdAsOfDate(
+            @Param("accrualTransactionId") Long accrualTransactionId,
+            @Param("asOfDate") LocalDate asOfDate
     );
 }
