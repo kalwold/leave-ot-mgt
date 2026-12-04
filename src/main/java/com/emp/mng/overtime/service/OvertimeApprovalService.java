@@ -35,6 +35,7 @@ public class OvertimeApprovalService {
     private final OvertimePolicyRepository overtimePolicyRepository;
     private final UserRepository userRepository;
     private final UserRoleRepository userRoleRepository;
+    private final OvertimeCompensationService overtimeCompensationService;
 
     public Long approveOrReject(
             Long requestId,
@@ -243,7 +244,14 @@ public class OvertimeApprovalService {
 
         OvertimeApproval savedApproval =
                 overtimeApprovalRepository.save(approval);
+        if ("APPROVED".equals(decision)) {
 
+            overtimeCompensationService.createCompensation(
+                    overtimeRequest,
+                    savedApproval,
+                    selectedPolicy
+            );
+        }
         overtimeRequest.setActualStartAt(request.getVerifiedStartAt());
         overtimeRequest.setActualEndAt(request.getVerifiedEndAt());
         overtimeRequest.setVerifiedHours(verifiedHours);
