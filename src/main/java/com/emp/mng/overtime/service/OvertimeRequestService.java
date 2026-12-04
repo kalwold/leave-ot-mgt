@@ -1,0 +1,179 @@
+package com.emp.mng.overtime.service;
+
+import com.emp.mng.employee.entity.Employee;
+import com.emp.mng.overtime.dto.OvertimeRequestCreateRequest;
+import com.emp.mng.overtime.dto.OvertimeRequestResponse;
+import com.emp.mng.overtime.entity.OvertimeCategory;
+import com.emp.mng.overtime.entity.OvertimeRequest;
+import com.emp.mng.overtime.repository.OvertimeCategoryRepository;
+import com.emp.mng.overtime.repository.OvertimeRequestRepository;
+import com.emp.mng.user.entity.User;
+import com.emp.mng.user.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class OvertimeRequestService {
+
+    private static final ZoneId BUSINESS_ZONE =
+            ZoneId.of("Africa/Addis_Ababa");
+
+    private final OvertimeRequestRepository overtimeRequestRepository;
+    private final OvertimeCategoryRepository overtimeCategoryRepository;
+    private final UserRepository userRepository;
+
+    public OvertimeRequestResponse createRequest(
+            OvertimeRequestCreateRequest request) {
+
+        User currentUser = getAuthenticatedUser();
+
+        Employee employee = currentUser.getEmployee();
+
+        if (employee == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Your account is not associated with an employee"
+            );
+        }
+
+        if (!"ACTIVE".equalsIgnoreCase(employee.getEmploymentStatus())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Only active employees can submit overtime requests"
+            );
+        }
+
+        if (request.getOvertimeType() == null
+                || request.getOvertimeType().isBlank()
+                || request.getWorkDate() == null
+                || request.getExpectedStartAt() == null
+                || request.getExpectedEndAt() == null
+                || request.getReason() == null
+                || request.getReason().isBlank()) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "All overtime request fields are required"
+            );
+        }
+
+        if (!request.getExpectedEndAt()
+                .isAfter(request.getExpectedStartAt())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Expected end time must be after expected start time"
+            );
+        }
+
+        LocalDate expectedWorkDate =
+                request.getExpectedStartAt()
+                        .atZoneSameInstant(BUSINESS_ZONE)
+                        .toLocalDate();
+
+        if (!expectedWorkDate.equals(request.getWorkDate())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Work date must match the expected overtime start date"
+            );
+        }
+
+        OvertimeCategory category =
+                overtimeCategoryRepository
+                        .findByCodeAndActiveTrue(
+                                request.getOvertimeType()
+                                        .trim().toUpperCase()
+                        )
+                        .orElseThrow(() -> new ResponseStatusException(
+                                HttpStatus.BAD_REQUEST,
+                                "Invalid or inactive overtime category"
+                        ));
+
+        BigDecimal requestedHours = BigDecimal.valueOf(
+                Duration.between(
+                        request.getExpectedStartAt(),
+                        request.getExpectedEndAt()
+                ).toMinutes()
+        ).divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP);
+
+        OvertimeRequest overtimeRequest = new OvertimeRequest();
+
+        overtimeRequest.setEmployee(employee);
+        overtimeRequest.setOvertimeType(category.getCode());
+        overtimeRequest.setWorkDate(request.getWorkDate());
+        overtimeRequest.setExpectedStartAt(request.getExpectedStartAt());
+        overtimeRequest.setExpectedEndAt(request.getExpectedEndAt());
+        overtimeRequest.setRequestedHours(requestedHours);
+        overtimeRequest.setReason(request.getReason().trim());
+        overtimeRequest.setStatus("SUBMITTED");
+        overtimeRequest.setSubmittedAt(OffsetDateTime.now(BUSINESS_ZONE));
+
+        OvertimeRequest savedRequest =
+                overtimeRequestRepository.save(overtimeRequest);
+
+        return toResponse(savedRequest);
+    }
+
+    private User getAuthenticatedUser() {
+
+        String username =
+                SecurityContextHolder.getContext()
+                        .getAuthentication()
+                        .getName();
+
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "User account not found"
+                ));
+
+        if (!Boolean.TRUE.equals(user.getActive())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "User account is not active"
+            );
+        }
+
+        return user;
+    }
+
+    private OvertimeRequestResponse toResponse(
+            OvertimeRequest request) {
+
+        OvertimeRequestResponse response =
+                new OvertimeRequestResponse();
+
+        response.setId(request.getId());
+        response.setEmployeeId(request.getEmployee().getId());
+        response.setEmployeeNo(request.getEmployee().getEmployeeNo());
+        response.setEmployeeName(request.getEmployee().getFullName());
+        response.setOvertimeType(request.getOvertimeType());
+        response.setWorkDate(request.getWorkDate());
+        response.setExpectedStartAt(request.getExpectedStartAt());
+        response.setExpectedEndAt(request.getExpectedEndAt());
+        response.setActualStartAt(request.getActualStartAt());
+        response.setActualEndAt(request.getActualEndAt());
+        response.setRequestedHours(request.getRequestedHours());
+        response.setVerifiedHours(request.getVerifiedHours());
+        response.setReason(request.getReason());
+        response.setStatus(request.getStatus());
+        response.setSubmittedAt(request.getSubmittedAt());
+        response.setCompletedAt(request.getCompletedAt());
+        response.setCreatedAt(request.getCreatedAt());
+
+        return response;
+    }
+}

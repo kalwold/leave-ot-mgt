@@ -14,3 +14,4 @@ public interface LeaveCarryForwardBatchRepository
             LocalDate leaveYearEnd
     );
 }
+
