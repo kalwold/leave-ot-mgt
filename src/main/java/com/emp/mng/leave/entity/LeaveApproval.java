@@ -37,6 +37,9 @@ public class LeaveApproval {
     @Column(name = "approved_days", precision = 10, scale = 2)
     private BigDecimal approvedDays;
 
+    @Column(name = "approved_comp_hours", precision = 12, scale = 2)
+    private BigDecimal approvedCompHours;
+
     @Column(columnDefinition = "TEXT")
     private String comments;
 

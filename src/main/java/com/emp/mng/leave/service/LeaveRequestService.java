@@ -160,11 +160,128 @@ public class LeaveRequestService {
     }
 
         // 8. Calculate actual working days
-        BigDecimal requestedDays = leaveDayCalculator.calculateWorkingDays(
-                employee.getDepartment().getId(),
-                request.getRequestedStartDate(),
-                request.getRequestedEndDate()
-        );
+//        BigDecimal requestedDays = leaveDayCalculator.calculateWorkingDays(
+//                employee.getDepartment().getId(),
+//                request.getRequestedStartDate(),
+//                request.getRequestedEndDate()
+//        );
+        BigDecimal requestedDays = BigDecimal.ZERO;
+        BigDecimal requestedCompHours = BigDecimal.ZERO;
+
+        String balanceUnit = leaveType.getBalanceUnit();
+
+        if ("DAYS".equalsIgnoreCase(balanceUnit)) {
+
+            requestedDays = leaveDayCalculator.calculateWorkingDays(
+                    employee.getDepartment().getId(),
+                    request.getRequestedStartDate(),
+                    request.getRequestedEndDate()
+            );
+
+            if (requestedDays.compareTo(BigDecimal.ZERO) <= 0) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "The requested date range contains no working days"
+                );
+            }
+
+        } else if ("HOURS".equalsIgnoreCase(balanceUnit)) {
+
+            BigDecimal scheduledHours =
+                    leaveDayCalculator.calculateWorkingHours(
+                            employee.getDepartment().getId(),
+                            request.getRequestedStartDate(),
+                            request.getRequestedEndDate()
+                    );
+
+            if (scheduledHours.compareTo(BigDecimal.ZERO) <= 0) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "The requested date range contains no working hours"
+                );
+            }
+
+            String requestType = request.getCompensatoryRequestType();
+
+            if (requestType == null || requestType.isBlank()) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Compensatory request type is required"
+                );
+            }
+
+            switch (requestType.trim().toUpperCase()) {
+
+                case "FULL_DAY" -> requestedCompHours = scheduledHours;
+
+                case "HALF_DAY" -> {
+
+                    if (!request.getRequestedStartDate()
+                            .equals(request.getRequestedEndDate())) {
+                        throw new ResponseStatusException(
+                                HttpStatus.BAD_REQUEST,
+                                "Half-day compensatory requests must cover one date"
+                        );
+                    }
+
+                    requestedCompHours =
+                            leaveDayCalculator.calculateHalfDayWorkingHours(
+                                    employee.getDepartment().getId(),
+                                    request.getRequestedStartDate(),
+                                    request.getRequestedEndDate()
+                            );
+                }
+
+                case "CUSTOM_HOURS" -> {
+
+                    if (request.getRequestedCompHours() == null
+                            || request.getRequestedCompHours()
+                            .compareTo(BigDecimal.ZERO) <= 0) {
+                        throw new ResponseStatusException(
+                                HttpStatus.BAD_REQUEST,
+                                "Requested compensatory hours must be greater than zero"
+                        );
+                    }
+
+                    requestedCompHours = request.getRequestedCompHours();
+
+                    if (requestedCompHours.compareTo(scheduledHours) > 0) {
+                        throw new ResponseStatusException(
+                                HttpStatus.BAD_REQUEST,
+                                "Requested hours exceed scheduled working hours"
+                        );
+                    }
+                }
+
+                default -> throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Invalid compensatory request type"
+                );
+            }
+
+        } else if ("NONE".equalsIgnoreCase(balanceUnit)) {
+
+            requestedDays = leaveDayCalculator.calculateWorkingDays(
+                    employee.getDepartment().getId(),
+                    request.getRequestedStartDate(),
+                    request.getRequestedEndDate()
+            );
+
+            if (requestedDays.compareTo(BigDecimal.ZERO) <= 0) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "The requested date range contains no working days"
+                );
+            }
+
+        } else {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Unsupported leave balance unit: " + balanceUnit
+            );
+        }
+
 
 // Reject requests containing no working days
         if (requestedDays.compareTo(BigDecimal.ZERO) <= 0) {
@@ -198,6 +315,7 @@ public class LeaveRequestService {
         }
 // 9. Set calculated days
         leaveRequest.setRequestedDays(requestedDays);
+        leaveRequest.setRequestedCompHours(requestedCompHours);
 
 // 10. Set initial status
         leaveRequest.setStatus("SUBMITTED");

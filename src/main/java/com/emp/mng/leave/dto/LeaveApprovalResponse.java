@@ -29,6 +29,8 @@ public class LeaveApprovalResponse {
 
     private BigDecimal approvedDays;
 
+    private BigDecimal approvedCompHours;
+
     private String comments;
 
     private OffsetDateTime decidedAt;

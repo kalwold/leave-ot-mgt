@@ -15,4 +15,6 @@ public interface WorkScheduleDayRepository extends JpaRepository<WorkScheduleDay
             Short isoWeekday
     );
 
+    void deleteAllBySchedule_Id(Long scheduleId);
+
 }

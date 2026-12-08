@@ -1,12 +1,11 @@
 package com.emp.mng.schedule.dto;
 
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.math.BigDecimal;
 import java.time.LocalTime;
 
 @Getter
@@ -29,4 +28,10 @@ public class WorkScheduleDayRequest {
     private Boolean endsNextDay = false;
 
     private Integer breakMinutes = 0;
+
+    @NotNull(message = "Leave day fraction is required")
+    @DecimalMin(value = "0.00", message = "Minimum leave fraction is 0")
+    @DecimalMax(value = "1.00", message = "Maximum leave fraction is 1")
+    @Digits(integer = 1, fraction = 2)
+    private BigDecimal leaveDayFraction;
 }

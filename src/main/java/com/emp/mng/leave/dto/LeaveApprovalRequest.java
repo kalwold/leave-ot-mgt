@@ -24,4 +24,7 @@ public class LeaveApprovalRequest {
     private BigDecimal approvedDays;
 
     private String comments;
+
+    @Positive(message = "Approved compensatory hours must be greater than zero")
+    private BigDecimal approvedCompHours;
 }

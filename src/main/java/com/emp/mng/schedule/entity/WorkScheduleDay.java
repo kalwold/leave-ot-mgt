@@ -5,6 +5,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.math.BigDecimal;
 import java.time.LocalTime;
 
 @Getter
@@ -39,4 +40,12 @@ public class WorkScheduleDay {
 
     @Column(name = "break_minutes", nullable = false)
     private Integer breakMinutes;
+
+    @Column(
+            name = "leave_day_fraction",
+            nullable = false,
+            precision = 4,
+            scale = 2
+    )
+    private BigDecimal leaveDayFraction = BigDecimal.ONE;
 }

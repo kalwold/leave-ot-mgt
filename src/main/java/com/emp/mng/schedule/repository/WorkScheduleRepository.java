@@ -41,4 +41,20 @@ public interface WorkScheduleRepository extends JpaRepository<WorkSchedule, Long
             @Param("effectiveFrom") LocalDate effectiveFrom,
             @Param("effectiveTo") LocalDate effectiveTo
     );
+
+    @Query("""
+    SELECT CASE WHEN COUNT(ws) > 0 THEN true ELSE false END
+    FROM WorkSchedule ws
+    WHERE ws.department.id = :departmentId
+      AND ws.id <> :scheduleId
+      AND ws.active = true
+      AND (:effectiveTo IS NULL OR ws.effectiveFrom <= :effectiveTo)
+      AND (ws.effectiveTo IS NULL OR ws.effectiveTo >= :effectiveFrom)
+""")
+    boolean existsOverlappingScheduleExcludingId(
+            @Param("departmentId") Long departmentId,
+            @Param("effectiveFrom") LocalDate effectiveFrom,
+            @Param("effectiveTo") LocalDate effectiveTo,
+            @Param("scheduleId") Long scheduleId
+    );
 }
