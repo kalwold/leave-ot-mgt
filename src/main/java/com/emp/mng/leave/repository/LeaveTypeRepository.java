@@ -11,4 +11,5 @@ public interface LeaveTypeRepository extends JpaRepository<LeaveType, Long> {
     Optional<LeaveType> findByCode(String code);
     Boolean existsByCode(String code);
     List<LeaveType> findAllByActiveTrue();
+    Optional<LeaveType> findByCodeAndActiveTrue(String code);
 }

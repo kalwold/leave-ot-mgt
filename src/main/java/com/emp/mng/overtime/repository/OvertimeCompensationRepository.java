@@ -7,4 +7,5 @@ import java.util.List;
 
 public interface OvertimeCompensationRepository extends JpaRepository<OvertimeCompensation,Long> {
     List<OvertimeCompensation> findAllByOvertimeRequest_Id(Long overtimeRequestId);
+    boolean existsByOvertimeApproval_Id(Long approvalId);
 }
