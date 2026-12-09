@@ -51,6 +51,10 @@ public class OvertimeRequest {
     @Column(name = "verified_hours")
     private BigDecimal verifiedHours;
 
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "overtime_category_id", nullable = false)
+    private OvertimeCategory overtimeCategory;
+
     @Column(nullable = false, columnDefinition = "TEXT")
     private String reason;
 

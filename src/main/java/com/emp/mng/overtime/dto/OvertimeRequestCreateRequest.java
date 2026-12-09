@@ -13,9 +13,13 @@ public class OvertimeRequestCreateRequest {
 
     private LocalDate workDate;
 
+    private String overtimeCategoryCode;
+
     private OffsetDateTime expectedStartAt;
 
     private OffsetDateTime expectedEndAt;
 
     private String reason;
 }
+
+

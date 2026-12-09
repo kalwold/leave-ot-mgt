@@ -41,6 +41,12 @@ public class WorkScheduleDay {
     @Column(name = "break_minutes", nullable = false)
     private Integer breakMinutes;
 
+    @Column(name = "break_start_time")
+    private LocalTime breakStartTime;
+
+    @Column(name = "break_end_time")
+    private LocalTime breakEndTime;
+
     @Column(
             name = "leave_day_fraction",
             nullable = false,

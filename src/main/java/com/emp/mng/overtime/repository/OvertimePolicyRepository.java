@@ -15,12 +15,15 @@ public interface OvertimePolicyRepository extends JpaRepository<OvertimePolicy, 
         FROM OvertimePolicy p
         WHERE p.overtimeCategory.id = :categoryId
         AND p.active = true
-        AND p.effectiveFrom <= :workdate
-        AND (p.effectiveTo IS NULL OR p.effectiveTo >= :workdate)
+        AND p.effectiveFrom <= :workDate
+        AND (p.effectiveTo IS NULL OR p.effectiveTo >= :workDate)
         ORDER BY p.priority ASC
+        
+        
 """)
     List<OvertimePolicy> findApplicablePolicies(
             @Param("categoryId") Long categoryId,
             @Param("workDate") LocalDate workDate
             );
 }
+

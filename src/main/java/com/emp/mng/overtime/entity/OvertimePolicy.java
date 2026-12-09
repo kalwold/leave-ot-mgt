@@ -63,4 +63,6 @@ public class OvertimePolicy {
     @Column(name = "created_at", nullable = false,
             insertable = false, updatable = false)
     private OffsetDateTime createdAt;
+    @Column(name = "allow_compensatory", nullable = false)
+    private Boolean allowCompensatory = false;
 }

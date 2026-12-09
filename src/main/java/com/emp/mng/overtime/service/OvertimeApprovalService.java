@@ -154,20 +154,24 @@ public class OvertimeApprovalService {
             }
 
             OvertimeCategory category =
-                    overtimeCategoryRepository
-                            .findByCodeAndActiveTrue(
-                                    overtimeRequest.getOvertimeType()
-                            )
-                            .orElseThrow(() -> new ResponseStatusException(
-                                    HttpStatus.BAD_REQUEST,
-                                    "Overtime category is inactive or not found"
-                            ));
+                    overtimeRequest.getOvertimeCategory();
+//            OvertimeCategory category =
+//                    overtimeCategoryRepository
+//                            .findByCodeAndActiveTrue(
+//                                    overtimeRequest.getOvertimeType()
+//                            )
+//                            .orElseThrow(() -> new ResponseStatusException(
+//                                    HttpStatus.BAD_REQUEST,
+//                                    "Overtime category is inactive or not found"
+//                            ));
 
             List<OvertimePolicy> policies =
                     overtimePolicyRepository.findApplicablePolicies(
                             category.getId(),
                             overtimeRequest.getWorkDate()
                     );
+
+
 
             if (compensationMethod.equals("PAYMENT")) {
 
@@ -211,6 +215,7 @@ public class OvertimeApprovalService {
 
                 selectedPolicy = policies.stream()
                         .filter(policy ->
+                                        Boolean.TRUE.equals(policy.getAllowCompensatory()) &&
                                 policy.getCompensatoryMultiplier() != null
                                         && policy.getCompensatoryMultiplier()
                                         .compareTo(BigDecimal.ZERO) > 0

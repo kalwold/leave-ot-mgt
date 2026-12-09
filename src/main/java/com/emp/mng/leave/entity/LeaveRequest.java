@@ -10,6 +10,7 @@ import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 
 @Getter
@@ -67,6 +68,15 @@ public class LeaveRequest {
 
     @Column(columnDefinition = "TEXT")
     private String reason;
+
+    @Column(name = "compensatory_request_type", length = 20)
+    private String compensatoryRequestType;
+
+    @Column(name = "requested_start_time")
+    private LocalTime requestedStartTime;
+
+    @Column(name = "requested_end_time")
+    private LocalTime requestedEndTime;
 
     @Column(nullable = false, length = 25)
     private String status = "DRAFT";

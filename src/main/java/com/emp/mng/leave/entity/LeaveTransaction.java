@@ -3,6 +3,7 @@ package com.emp.mng.leave.entity;
 
 
 import com.emp.mng.employee.entity.Employee;
+import com.emp.mng.overtime.entity.OvertimeCompensation;
 import com.emp.mng.user.entity.User;
 import jakarta.persistence.*;
 import lombok.Getter;
@@ -61,6 +62,11 @@ public class LeaveTransaction {
 
     @Column(columnDefinition = "TEXT")
     private String description;
+
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "overtime_compensation_id", unique = true)
+    private OvertimeCompensation overtimeCompensation;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "created_by")

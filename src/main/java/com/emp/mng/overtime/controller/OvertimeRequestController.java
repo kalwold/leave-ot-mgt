@@ -6,6 +6,7 @@ import com.emp.mng.overtime.service.OvertimeRequestService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -16,6 +17,8 @@ import org.springframework.web.bind.annotation.RestController;
 public class OvertimeRequestController {
 
     private final OvertimeRequestService overtimeRequestService;
+
+    @PostMapping
     public ResponseEntity<OvertimeRequestResponse> createRequest(@RequestBody OvertimeRequestCreateRequest request){
         OvertimeRequestResponse response = overtimeRequestService.createRequest(request);
 

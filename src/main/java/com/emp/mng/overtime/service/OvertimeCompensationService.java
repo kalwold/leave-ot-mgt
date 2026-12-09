@@ -135,7 +135,7 @@ public class OvertimeCompensationService {
                     "Compensatory leave earned from overtime compensation #"
                             + savedCompensation.getId()
             );
-
+            credit.setOvertimeCompensation(savedCompensation);
             leaveTransactionRepository.save(credit);
         }
 

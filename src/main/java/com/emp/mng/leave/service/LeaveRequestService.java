@@ -2,7 +2,6 @@ package com.emp.mng.leave.service;
 
 import com.emp.mng.employee.entity.Employee;
 import com.emp.mng.employee.repository.EmployeeRepository;
-import com.emp.mng.leave.dto.LeavePolicyRequest;
 import com.emp.mng.leave.dto.LeaveRequestRequest;
 import com.emp.mng.leave.dto.LeaveRequestResponse;
 import com.emp.mng.leave.entity.LeavePolicy;
@@ -30,6 +29,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 @Transactional
@@ -47,8 +47,8 @@ public class LeaveRequestService {
     private final LeaveUsageService leaveUsageService;
 
     private User getAuthenticatedUser(){
-        String username = SecurityContextHolder.getContext()
-                .getAuthentication()
+        String username = Objects.requireNonNull(SecurityContextHolder.getContext()
+                        .getAuthentication())
                 .getName();
         User user = userRepository.findByUsername(username)
                 .orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND, "User Account Not Found"));
@@ -210,6 +210,13 @@ public class LeaveRequestService {
                 );
             }
 
+            if (requestedCompHours.compareTo(BigDecimal.ZERO) <= 0) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Requested hours must be greater than zero"
+                );
+            }
+
             switch (requestType.trim().toUpperCase()) {
 
                 case "FULL_DAY" -> requestedCompHours = scheduledHours;
@@ -234,16 +241,38 @@ public class LeaveRequestService {
 
                 case "CUSTOM_HOURS" -> {
 
-                    if (request.getRequestedCompHours() == null
-                            || request.getRequestedCompHours()
-                            .compareTo(BigDecimal.ZERO) <= 0) {
+                    if (!request.getRequestedStartDate()
+                            .equals(request.getRequestedEndDate())) {
                         throw new ResponseStatusException(
                                 HttpStatus.BAD_REQUEST,
-                                "Requested compensatory hours must be greater than zero"
+                                "Custom-hours compensatory requests must cover one date"
+                        );
+                    }
+                    if (request.getRequestedStartTime() == null
+                            || request.getRequestedEndTime() == null) {
+                        throw new ResponseStatusException(
+                                HttpStatus.BAD_REQUEST,
+                                "Start time and end time are required for custom-hours requests"
                         );
                     }
 
-                    requestedCompHours = request.getRequestedCompHours();
+                    requestedCompHours =
+                            leaveDayCalculator.calculateCustomWorkingHours(
+                                    request.getRequestedStartDate(),
+                                    employee.getDepartment().getId(),
+                                    request.getRequestedStartTime(),
+                                    request.getRequestedEndTime()
+                            );
+//                    if (request.getRequestedCompHours() == null
+//                            || request.getRequestedCompHours()
+//                            .compareTo(BigDecimal.ZERO) <= 0) {
+//                        throw new ResponseStatusException(
+//                                HttpStatus.BAD_REQUEST,
+//                                "Requested compensatory hours must be greater than zero"
+//                        );
+//                    }
+
+                 //   requestedCompHours = request.getRequestedCompHours();
 
                     if (requestedCompHours.compareTo(scheduledHours) > 0) {
                         throw new ResponseStatusException(
@@ -283,13 +312,6 @@ public class LeaveRequestService {
         }
 
 
-// Reject requests containing no working days
-        if (requestedDays.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "The requested date range contains no working days"
-            );
-        }
 
         List<String> blockingStatuses = List.of(
                 "SUBMITTED",
@@ -298,14 +320,27 @@ public class LeaveRequestService {
                 "PARTIALLY_APPROVED"
         );
 
-        boolean hasOverlap =
-                leaveRequestRepository
-                        .existsByEmployee_IdAndStatusInAndRequestedStartDateLessThanEqualAndRequestedEndDateGreaterThanEqual(
-                                employee.getId(),
-                                blockingStatuses,
-                                request.getRequestedEndDate(),
-                                request.getRequestedStartDate()
-                        );
+//        boolean hasOverlap =
+//                leaveRequestRepository
+//                        .existsByEmployee_IdAndStatusInAndRequestedStartDateLessThanEqualAndRequestedEndDateGreaterThanEqual(
+//                                employee.getId(),
+//                                blockingStatuses,
+//                                request.getRequestedEndDate(),
+//                                request.getRequestedStartDate()
+//                        );
+
+        boolean hasOverlap = false;
+
+        if (!"HOURS".equalsIgnoreCase(balanceUnit)) {
+
+            hasOverlap = leaveRequestRepository
+                    .existsByEmployee_IdAndStatusInAndRequestedStartDateLessThanEqualAndRequestedEndDateGreaterThanEqual(
+                            employee.getId(),
+                            blockingStatuses,
+                            request.getRequestedEndDate(),
+                            request.getRequestedStartDate()
+                    );
+        }
 
         if (hasOverlap) {
             throw new ResponseStatusException(

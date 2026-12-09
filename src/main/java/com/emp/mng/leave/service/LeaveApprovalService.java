@@ -189,7 +189,8 @@ public class LeaveApprovalService {
                         );
                     }
 
-                } else {
+                }
+                else {
 
                     approvedCompHours =
                             leaveRequest.getRequestedCompHours();

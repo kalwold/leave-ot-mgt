@@ -85,7 +85,10 @@ public class LeavePolicyService {
         }
         validatePolicy(request, leaveType);
         validateDesignatedApprover(request, leaveType);
+
+
         LeavePolicy policy = new LeavePolicy();
+
         policy.setLeaveType(leaveType);
         policy.setEffectiveFrom(request.getEffectiveFrom());
         policy.setEffectiveTo(request.getEffectiveTo());

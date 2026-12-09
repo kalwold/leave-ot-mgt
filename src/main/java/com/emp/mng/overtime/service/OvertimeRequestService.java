@@ -22,6 +22,8 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.util.List;
+import java.util.Locale;
 
 @Service
 @RequiredArgsConstructor
@@ -90,17 +92,37 @@ public class OvertimeRequestService {
                     "Work date must match the expected overtime start date"
             );
         }
+//
+//        OvertimeCategory category =
+//                overtimeCategoryRepository
+//                        .findByCodeAndActiveTrue(
+//                                request.getOvertimeType()
+//                                        .trim().toUpperCase()
+//                        )
+//                        .orElseThrow(() -> new ResponseStatusException(
+//                                HttpStatus.BAD_REQUEST,
+//                                "Invalid or inactive overtime category"
+//                        ));
+
+        String overtimeType = request.getOvertimeType()
+                .trim()
+                .toUpperCase(Locale.ROOT);
+
+        if (!List.of("PLANNED", "UNPLANNED").contains(overtimeType)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Overtime type must be PLANNED or UNPLANNED"
+            );
+        }
 
         OvertimeCategory category =
-                overtimeCategoryRepository
-                        .findByCodeAndActiveTrue(
-                                request.getOvertimeType()
-                                        .trim().toUpperCase()
-                        )
-                        .orElseThrow(() -> new ResponseStatusException(
-                                HttpStatus.BAD_REQUEST,
-                                "Invalid or inactive overtime category"
-                        ));
+                overtimeCategoryRepository.findByCodeAndActiveTrue(
+                        request.getOvertimeCategoryCode()
+                                .trim().toUpperCase(Locale.ROOT)
+                ).orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Invalid or inactive overtime category"
+                ));
 
         BigDecimal requestedHours = BigDecimal.valueOf(
                 Duration.between(
@@ -112,7 +134,8 @@ public class OvertimeRequestService {
         OvertimeRequest overtimeRequest = new OvertimeRequest();
 
         overtimeRequest.setEmployee(employee);
-        overtimeRequest.setOvertimeType(category.getCode());
+        overtimeRequest.setOvertimeType(overtimeType);
+        overtimeRequest.setOvertimeCategory(category);
         overtimeRequest.setWorkDate(request.getWorkDate());
         overtimeRequest.setExpectedStartAt(request.getExpectedStartAt());
         overtimeRequest.setExpectedEndAt(request.getExpectedEndAt());

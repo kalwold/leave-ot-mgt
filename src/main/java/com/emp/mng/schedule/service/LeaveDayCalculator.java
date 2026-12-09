@@ -18,6 +18,7 @@ import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -262,6 +263,87 @@ public class LeaveDayCalculator {
                 );
     }
 
+    // validates that the requested interval is inside the shift and does not overlap lunch.
+    public BigDecimal calculateCustomWorkingHours(
+            LocalDate date,
+            Long departmentId,
+            LocalTime requestedStart,
+            LocalTime requestedEnd
+    ) {
+        if (requestedStart == null || requestedEnd == null
+                || !requestedEnd.isAfter(requestedStart)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid requested time range"
+            );
+        }
+
+        Map<LocalDate, WorkSchedule> scheduleCache = new HashMap<>();
+
+        Map<Long, Map<Short, WorkScheduleDay>> scheduleDaysCache =
+                new HashMap<>();
+
+        WorkScheduleDay scheduleDay = getScheduleDay(
+                departmentId,
+                date,
+                scheduleCache,
+                scheduleDaysCache
+        );
+
+        if (!Boolean.TRUE.equals(scheduleDay.getWorkingDay())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "The selected date is not a working day"
+            );
+        }
+
+        if (requestedStart.isBefore(scheduleDay.getStartTime())
+                || requestedEnd.isAfter(scheduleDay.getEndTime())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Requested hours must be within the scheduled working hours"
+            );
+        }
+
+        long requestedMinutes =
+                Duration.between(requestedStart, requestedEnd).toMinutes();
+
+        long breakOverlapMinutes = 0;
+
+        LocalTime breakStart = scheduleDay.getBreakStartTime();
+        LocalTime breakEnd = scheduleDay.getBreakEndTime();
+
+        if (breakStart != null && breakEnd != null) {
+
+            LocalTime overlapStart =
+                    requestedStart.isAfter(breakStart)
+                            ? requestedStart
+                            : breakStart;
+
+            LocalTime overlapEnd =
+                    requestedEnd.isBefore(breakEnd)
+                            ? requestedEnd
+                            : breakEnd;
+
+            if (overlapEnd.isAfter(overlapStart)) {
+                breakOverlapMinutes =
+                        Duration.between(overlapStart, overlapEnd).toMinutes();
+            }
+        }
+
+        long actualWorkingMinutes =
+                requestedMinutes - breakOverlapMinutes;
+
+        if (actualWorkingMinutes <= 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Requested interval contains no working hours"
+            );
+        }
+
+        return BigDecimal.valueOf(actualWorkingMinutes)
+                .divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP);
+    }
     // =========================================================
     // 5. RETRIEVE THE APPLICABLE DAILY SCHEDULE
     // =========================================================
