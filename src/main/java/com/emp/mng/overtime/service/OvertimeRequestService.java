@@ -115,6 +115,24 @@ public class OvertimeRequestService {
             );
         }
 
+        List<String> blockingStatuses = List.of(
+                "SUBMITTED",
+                "APPROVED"
+        );
+        boolean hasOverlap =
+                overtimeRequestRepository
+                        .existsByEmployee_IdAndStatusInAndExpectedStartAtLessThanAndExpectedEndAtGreaterThan(
+                                employee.getId(),
+                                blockingStatuses,
+                                request.getExpectedEndAt(),
+                                request.getExpectedStartAt()
+                        );
+        if (hasOverlap) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "You already have an overtime request that overlaps with this time period"
+            );
+        }
         OvertimeCategory category =
                 overtimeCategoryRepository.findByCodeAndActiveTrue(
                         request.getOvertimeCategoryCode()
@@ -171,6 +189,17 @@ public class OvertimeRequestService {
         }
 
         return user;
+    }
+
+    public List<OvertimeRequestResponse> getAllOvertimeRequests(){
+        return overtimeRequestRepository.findAll().stream()
+                .map(this::toResponse)
+                .toList();
+    }
+    public List<OvertimeRequestResponse> getAllEmployeesOvertimeRequests(Long empId){
+        return overtimeRequestRepository.findAllByEmployee_IdOrderByWorkDateDescIdDesc(empId).stream()
+                .map(this::toResponse)
+                .toList();
     }
 
     private OvertimeRequestResponse toResponse(

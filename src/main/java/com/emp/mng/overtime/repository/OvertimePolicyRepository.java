@@ -10,7 +10,34 @@ import java.util.List;
 
 public interface OvertimePolicyRepository extends JpaRepository<OvertimePolicy, Long> {
 
-@Query("""
+    @Query("""
+    SELECT CASE WHEN COUNT(p) > 0 THEN true ELSE false END
+    FROM OvertimePolicy p
+    WHERE p.overtimeCategory.id = :overtimeCategoryId
+    AND p.effectiveFrom <= :effectiveTo
+      AND (p.effectiveTo IS NULL OR p.effectiveTo >= :effectiveFrom)
+""")
+    boolean existsOverlappingPolicyWithEndDate(
+            @Param("effectiveFrom") LocalDate effectiveFrom,
+            @Param("effectiveTo") LocalDate effectiveTo,
+            @Param("overtimeCategoryId") Long overtimeCategoryId
+    );
+
+
+    @Query("""
+    SELECT CASE WHEN COUNT(p) > 0 THEN true ELSE false END
+    FROM OvertimePolicy p
+    WHERE p.overtimeCategory.id = :overtimeCategoryId
+    AND (p.effectiveTo IS NULL OR p.effectiveTo >= :effectiveFrom)
+""")
+    boolean existsOverlappingPolicyWithoutEndDate(
+            @Param("effectiveFrom") LocalDate effectiveFrom,
+            @Param("overtimeCategoryId") Long overtimeCategoryId
+
+    );
+
+
+    @Query("""
  SELECT p
         FROM OvertimePolicy p
         WHERE p.overtimeCategory.id = :categoryId
@@ -25,5 +52,13 @@ public interface OvertimePolicyRepository extends JpaRepository<OvertimePolicy, 
             @Param("categoryId") Long categoryId,
             @Param("workDate") LocalDate workDate
             );
+
+
+    @Query("""
+        SELECT p FROM OvertimePolicy p
+        JOIN FETCH p.overtimeCategory
+        ORDER BY p.overtimeCategory.id ASC, p.effectiveFrom DESC
+        """)
+    List<OvertimePolicy> findAllPolicies();
 }
 

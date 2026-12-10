@@ -22,6 +22,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Locale;
 
 @Service
 @RequiredArgsConstructor
@@ -77,6 +78,12 @@ public class OvertimeCompensationService {
         }
         else if ("COMPENSATORY".equals(compensationMethod)) {
 
+            if (!Boolean.TRUE.equals(policy.getAllowCompensatory())) {
+                throw new ResponseStatusException(
+                        HttpStatus.FORBIDDEN,
+                        "The selected overtime policy does not allow compensatory leave"
+                );
+            }
             BigDecimal multiplier = policy.getCompensatoryMultiplier();
 
             if (multiplier == null
@@ -151,13 +158,15 @@ public class OvertimeCompensationService {
             OvertimePolicy policy,
             OvertimeApproval approval
     ) {
-        String calculationMethod= approval.getCalculationMethod();
-        if (calculationMethod == null) {
+        String calculationMethod = approval.getCalculationMethod();
+        if (calculationMethod == null || calculationMethod.isBlank()) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "Payment calculation method is required"
             );
         }
+
+        calculationMethod = calculationMethod.trim().toUpperCase(Locale.ROOT);
         BigDecimal hourlyRate;
 
         if ("FIXED_RATE".equals(calculationMethod)) {
@@ -180,7 +189,16 @@ public class OvertimeCompensationService {
                         "The selected policy does not allow salary-based calculation"
                 );
             }
+            String salaryComponent = policy.getSalaryComponent();
 
+            if (salaryComponent == null
+                    || !"BASIC".equalsIgnoreCase(salaryComponent.trim())) {
+
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Unsupported salary component. Currently only BASIC is supported."
+                );
+            }
             BigDecimal divisor = policy.getMonthlyHoursDivisor();
             if (divisor == null
                     || divisor.compareTo(BigDecimal.ZERO) <= 0) {
@@ -202,10 +220,19 @@ public class OvertimeCompensationService {
             }
 
             EmployeeSalaryHistory salary = salaryRecords.getFirst();
+            if (salary.getBasicSalary() == null ||
+                    salary.getBasicSalary().compareTo(BigDecimal.ZERO) <= 0) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "A valid basic salary is required for salary-based calculation"
+                );
+            }
             hourlyRate = salary.getBasicSalary()
                     .divide(divisor, 6, RoundingMode.HALF_UP);
 
-            compensation.setSalaryComponentSnapshot("BASIC");
+            compensation.setSalaryComponentSnapshot(
+                    salaryComponent.trim().toUpperCase(Locale.ROOT)
+            );
             compensation.setSalaryAmountSnapshot(salary.getBasicSalary());
             compensation.setMonthlyHoursDivisorSnapshot(divisor);
         }
@@ -232,7 +259,7 @@ public class OvertimeCompensationService {
         compensation.setCalculationMethod(calculationMethod);
         compensation.setCalculatedHourlyRate(hourlyRate);
         compensation.setPaymentAmount(paymentAmount);
-        compensation.setPaymentStatus("PENDING");
+        compensation.setPaymentStatus("APPROVED");;
 
     }
 }

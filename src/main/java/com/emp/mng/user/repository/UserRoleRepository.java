@@ -19,6 +19,17 @@ public interface UserRoleRepository extends JpaRepository<UserRole, UserRoleId> 
     boolean existsByUser_IdAndRole_Id(Long userId, Long roleId);
 
     void deleteAllByUser_Id(Long userId);
+    @Query("""
+        SELECT COUNT(ur) > 0
+        FROM UserRole ur
+        JOIN ur.role r
+        WHERE ur.user.id = :userId
+        AND r.roleCode = :roleCode
+        """)
+    boolean existsByUser_IdAndRoleCode(
+            @Param("userId") Long userId,
+            @Param("roleCode") String roleCode
+    );
 }
 
 

@@ -1,6 +1,7 @@
 package com.emp.mng.overtime.service;
 
 import com.emp.mng.overtime.dto.OvertimeApprovalRequest;
+import com.emp.mng.overtime.dto.OvertimeRequestResponse;
 import com.emp.mng.overtime.entity.*;
 import com.emp.mng.overtime.repository.*;
 import com.emp.mng.user.entity.User;
@@ -110,23 +111,27 @@ public class OvertimeApprovalService {
             );
         }
 
-        if (request.getVerifiedStartAt() == null
-                || request.getVerifiedEndAt() == null
-                || !request.getVerifiedEndAt()
-                .isAfter(request.getVerifiedStartAt())) {
+        BigDecimal verifiedHours = BigDecimal.ZERO;
 
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Valid verified start and end times are required"
-            );
+        if ("APPROVED".equals(decision)) {
+
+            if (request.getVerifiedStartAt() == null ||
+                    request.getVerifiedEndAt() == null ||
+                    !request.getVerifiedEndAt().isAfter(request.getVerifiedStartAt())) {
+
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Valid verified start and end times are required"
+                );
+            }
+
+            verifiedHours = BigDecimal.valueOf(
+                    Duration.between(
+                            request.getVerifiedStartAt(),
+                            request.getVerifiedEndAt()
+                    ).toMinutes()
+            ).divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP);
         }
-
-        BigDecimal verifiedHours = BigDecimal.valueOf(
-                Duration.between(
-                        request.getVerifiedStartAt(),
-                        request.getVerifiedEndAt()
-                ).toMinutes()
-        ).divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP);
 
         OvertimePolicy selectedPolicy = null;
         String compensationMethod = null;
@@ -236,16 +241,18 @@ public class OvertimeApprovalService {
         }
 
         OvertimeApproval approval = new OvertimeApproval();
-
         approval.setOvertimeRequest(overtimeRequest);
-        approval.setApprover(currentUser);
-        approval.setVerifiedStartAt(request.getVerifiedStartAt());
-        approval.setVerifiedEndAt(request.getVerifiedEndAt());
-        approval.setVerifiedHours(verifiedHours);
         approval.setDecision(decision);
-        approval.setCompensationMethod(compensationMethod);
-        approval.setCalculationMethod(calculationMethod);
         approval.setComments(request.getComments());
+        approval.setApprover(currentUser);
+        approval.setVerifiedHours(verifiedHours);
+        if ("APPROVED".equals(decision)) {
+            approval.setVerifiedStartAt(request.getVerifiedStartAt());
+            approval.setVerifiedEndAt(request.getVerifiedEndAt());
+
+            approval.setCompensationMethod(compensationMethod);
+            approval.setCalculationMethod(calculationMethod);
+        }
 
         OvertimeApproval savedApproval =
                 overtimeApprovalRepository.save(approval);
@@ -269,6 +276,8 @@ public class OvertimeApprovalService {
 
         return savedApproval.getId();
     }
+
+
 
     private User getAuthenticatedUser() {
 

@@ -185,7 +185,8 @@ public class LeaveRequestService {
                 );
             }
 
-        } else if ("HOURS".equalsIgnoreCase(balanceUnit)) {
+        } else if ("HOURS".equalsIgnoreCase(balanceUnit))
+        {
 
             BigDecimal scheduledHours =
                     leaveDayCalculator.calculateWorkingHours(
@@ -210,13 +211,12 @@ public class LeaveRequestService {
                 );
             }
 
-            if (requestedCompHours.compareTo(BigDecimal.ZERO) <= 0) {
-                throw new ResponseStatusException(
-                        HttpStatus.BAD_REQUEST,
-                        "Requested hours must be greater than zero"
-                );
-            }
 
+            requestedDays = leaveDayCalculator.calculateWorkingDays(
+                    employee.getDepartment().getId(),
+                    request.getRequestedStartDate(),
+                    request.getRequestedEndDate()
+            );
             switch (requestType.trim().toUpperCase()) {
 
                 case "FULL_DAY" -> requestedCompHours = scheduledHours;
@@ -263,16 +263,7 @@ public class LeaveRequestService {
                                     request.getRequestedStartTime(),
                                     request.getRequestedEndTime()
                             );
-//                    if (request.getRequestedCompHours() == null
-//                            || request.getRequestedCompHours()
-//                            .compareTo(BigDecimal.ZERO) <= 0) {
-//                        throw new ResponseStatusException(
-//                                HttpStatus.BAD_REQUEST,
-//                                "Requested compensatory hours must be greater than zero"
-//                        );
-//                    }
 
-                 //   requestedCompHours = request.getRequestedCompHours();
 
                     if (requestedCompHours.compareTo(scheduledHours) > 0) {
                         throw new ResponseStatusException(
@@ -285,6 +276,14 @@ public class LeaveRequestService {
                 default -> throw new ResponseStatusException(
                         HttpStatus.BAD_REQUEST,
                         "Invalid compensatory request type"
+                );
+            }
+
+            if (requestedCompHours == null
+                    || requestedCompHours.compareTo(BigDecimal.ZERO) <= 0) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Requested hours must be greater than zero"
                 );
             }
 
