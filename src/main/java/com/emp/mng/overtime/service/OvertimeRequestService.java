@@ -7,6 +7,8 @@ import com.emp.mng.overtime.entity.OvertimeCategory;
 import com.emp.mng.overtime.entity.OvertimeRequest;
 import com.emp.mng.overtime.repository.OvertimeCategoryRepository;
 import com.emp.mng.overtime.repository.OvertimeRequestRepository;
+import com.emp.mng.schedule.entity.Holiday;
+import com.emp.mng.schedule.repository.HolidayRepository;
 import com.emp.mng.user.entity.User;
 import com.emp.mng.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -36,6 +38,7 @@ public class OvertimeRequestService {
     private final OvertimeRequestRepository overtimeRequestRepository;
     private final OvertimeCategoryRepository overtimeCategoryRepository;
     private final UserRepository userRepository;
+    private final HolidayRepository holidayRepository;
 
     public OvertimeRequestResponse createRequest(
             OvertimeRequestCreateRequest request) {
@@ -64,7 +67,9 @@ public class OvertimeRequestService {
                 || request.getExpectedStartAt() == null
                 || request.getExpectedEndAt() == null
                 || request.getReason() == null
-                || request.getReason().isBlank()) {
+                || request.getReason().isBlank()
+                || request.getOvertimeCategoryCode() == null
+                || request.getOvertimeCategoryCode().isBlank()) {
 
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -81,6 +86,13 @@ public class OvertimeRequestService {
             );
         }
 
+
+//        if (request.getWorkDate().isAfter(LocalDate.now(BUSINESS_ZONE))) {
+//            throw new ResponseStatusException(
+//                    HttpStatus.BAD_REQUEST,
+//                    "Overtime work date cannot be in the future"
+//            );
+//        }
         LocalDate expectedWorkDate =
                 request.getExpectedStartAt()
                         .atZoneSameInstant(BUSINESS_ZONE)
@@ -142,6 +154,42 @@ public class OvertimeRequestService {
                         "Invalid or inactive overtime category"
                 ));
 
+        List<Holiday> applicableHolidays =
+                holidayRepository.findApplicableHolidays(
+                        employee.getDepartment().getId(),
+                        request.getWorkDate(),
+                        request.getWorkDate()
+                );
+
+        Holiday applicableHoliday = applicableHolidays.stream()
+                .filter(h -> h.getDepartment() != null)
+                .findFirst()
+                .orElseGet(() -> applicableHolidays.stream()
+                        .filter(h -> h.getDepartment() == null)
+                        .findFirst()
+                        .orElse(null));
+
+        boolean isPublicHoliday = applicableHoliday != null
+                && !Boolean.TRUE.equals(
+                applicableHoliday.getWorkingDayOverride()
+        );
+
+        boolean isPublicHolidayCategory =
+                "PUBLIC_HOLIDAY".equalsIgnoreCase(category.getCode());
+
+        if (isPublicHoliday && !isPublicHolidayCategory) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Overtime on a public holiday must use the PUBLIC_HOLIDAY category"
+            );
+        }
+
+        if (!isPublicHoliday && isPublicHolidayCategory) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "PUBLIC_HOLIDAY category can only be used on an applicable public holiday"
+            );
+        }
         BigDecimal requestedHours = BigDecimal.valueOf(
                 Duration.between(
                         request.getExpectedStartAt(),

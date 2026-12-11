@@ -259,7 +259,7 @@ public class OvertimeCompensationService {
         compensation.setCalculationMethod(calculationMethod);
         compensation.setCalculatedHourlyRate(hourlyRate);
         compensation.setPaymentAmount(paymentAmount);
-        compensation.setPaymentStatus("APPROVED");;
+        compensation.setPaymentStatus("APPROVED");
 
     }
 }

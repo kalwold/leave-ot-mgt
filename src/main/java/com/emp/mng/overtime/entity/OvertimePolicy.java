@@ -1,6 +1,7 @@
 package com.emp.mng.overtime.entity;
 
 import com.emp.mng.user.entity.User;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -56,6 +57,7 @@ public class OvertimePolicy {
     @Column(name = "is_active", nullable = false)
     private Boolean active = true;
 
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "created_by")
     private User createdBy;

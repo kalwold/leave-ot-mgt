@@ -24,6 +24,12 @@ public interface LeaveTransactionRepository
             Long employeeId
     );
 
+    List<LeaveTransaction> findAllByOrderByTransactionDateDescIdDesc();
+
+    List<LeaveTransaction> findAllByEmployee_Department_IdOrderByTransactionDateDescIdDesc(
+            Long departmentId
+    );
+
     boolean existsByLeaveRequest_IdAndTransactionType(
             Long leaveRequestId,
             String transactionType

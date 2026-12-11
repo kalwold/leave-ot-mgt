@@ -18,7 +18,7 @@ public class OvertimeCompensation {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "overtime_request_id", nullable = false)
+    @JoinColumn(name = "overtime_request_id", nullable = false,  unique = true)
     private OvertimeRequest overtimeRequest;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)

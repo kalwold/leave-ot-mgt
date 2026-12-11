@@ -62,7 +62,8 @@ public class OvertimeApprovalService {
         }
 
         OvertimeRequest overtimeRequest =
-                overtimeRequestRepository.findById(requestId)
+               // overtimeRequestRepository.findById(requestId)
+                overtimeRequestRepository.findByIdForUpdate(requestId)
                         .orElseThrow(() -> new ResponseStatusException(
                                 HttpStatus.NOT_FOUND,
                                 "Overtime request not found"

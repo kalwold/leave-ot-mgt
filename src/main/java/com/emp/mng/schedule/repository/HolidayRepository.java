@@ -23,4 +23,26 @@ public interface HolidayRepository extends JpaRepository<Holiday, Long> {
             @Param("startDate") LocalDate startDate,
             @Param("endDate") LocalDate endDate
     );
+
+    boolean existsByHolidayDateAndDepartmentIsNull(LocalDate holidayDate);
+
+    boolean existsByHolidayDateAndDepartment_Id(
+            LocalDate holidayDate,
+            Long departmentId
+    );
+
+    boolean existsByHolidayDateAndDepartmentIsNullAndIdNot(
+            LocalDate holidayDate,
+            Long id
+    );
+
+    boolean existsByHolidayDateAndDepartment_IdAndIdNot(
+            LocalDate holidayDate,
+            Long departmentId,
+            Long id
+    );
+    List<Holiday> findAllByHolidayDateBetweenOrderByHolidayDateAsc(
+            LocalDate startDate,
+            LocalDate endDate
+    );
 }

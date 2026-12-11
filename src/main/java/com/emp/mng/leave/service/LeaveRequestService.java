@@ -46,32 +46,32 @@ public class LeaveRequestService {
     private final EntityManager entityManager;
     private final LeaveUsageService leaveUsageService;
 
-    private User getAuthenticatedUser(){
+    private User getAuthenticatedUser() {
         String username = Objects.requireNonNull(SecurityContextHolder.getContext()
                         .getAuthentication())
                 .getName();
         User user = userRepository.findByUsername(username)
-                .orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND, "User Account Not Found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User Account Not Found"));
 
 
-        if(!Boolean.TRUE.equals(user.getActive())){
+        if (!Boolean.TRUE.equals(user.getActive())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "User Account is not Active");
         }
         return user;
 
     }
 
-    public LeaveRequestResponse createRequest(LeaveRequestRequest request){
+    public LeaveRequestResponse createRequest(LeaveRequestRequest request) {
 
         // get authenticated User
         User submitter = getAuthenticatedUser();
 
-        if(request.getRequestedEndDate().isBefore(request.getRequestedStartDate())) {
+        if (request.getRequestedEndDate().isBefore(request.getRequestedStartDate())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "End Date Can not be Before Start Date");
         }
         //Retrieve the employee whose leave is being requested
         Employee employee = employeeRepository.findById(request.getEmployeeId()).orElseThrow(
-                ()-> new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee Not Found")
+                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee Not Found")
         );
 
         if (employee.getDepartment() == null) {
@@ -80,7 +80,7 @@ public class LeaveRequestService {
                     "The employee is not assigned to a department"
             );
         }
-         // Retrieve the leave type
+        // Retrieve the leave type
         LeaveType leaveType = leaveTypeRepository.findById(
                 request.getLeaveTypeId()
         ).orElseThrow(() -> new ResponseStatusException(
@@ -96,11 +96,11 @@ public class LeaveRequestService {
         }
         //Find applicable leave policy
         LeavePolicy policy = leavePolicyRepository.findApplicablePolicy(
-                leaveType.getId(),
-                request.getRequestedStartDate(),
-                request.getRequestedEndDate())
+                        leaveType.getId(),
+                        request.getRequestedStartDate(),
+                        request.getRequestedEndDate())
                 .orElseThrow(
-                        ()->new ResponseStatusException(HttpStatus.BAD_REQUEST, "No applicable leave policy found for the requested dates")
+                        () -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "No applicable leave policy found for the requested dates")
                 );
         //Create the leave request object
         LeaveRequest leaveRequest = new LeaveRequest();
@@ -152,12 +152,12 @@ public class LeaveRequestService {
                 );
             }
         }
-    if (!"ACTIVE".equalsIgnoreCase(employee.getEmploymentStatus())){
-        throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                "Leave requests can only be submitted for active employees"
-        );
-    }
+        if (!"ACTIVE".equalsIgnoreCase(employee.getEmploymentStatus())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Leave requests can only be submitted for active employees"
+            );
+        }
 
         // 8. Calculate actual working days
 //        BigDecimal requestedDays = leaveDayCalculator.calculateWorkingDays(
@@ -166,7 +166,8 @@ public class LeaveRequestService {
 //                request.getRequestedEndDate()
 //        );
         BigDecimal requestedDays = BigDecimal.ZERO;
-        BigDecimal requestedCompHours = BigDecimal.ZERO;
+        //BigDecimal requestedCompHours = BigDecimal.ZERO;
+        BigDecimal requestedCompHours = null;
 
         String balanceUnit = leaveType.getBalanceUnit();
 
@@ -185,8 +186,7 @@ public class LeaveRequestService {
                 );
             }
 
-        } else if ("HOURS".equalsIgnoreCase(balanceUnit))
-        {
+        } else if ("HOURS".equalsIgnoreCase(balanceUnit)) {
 
             BigDecimal scheduledHours =
                     leaveDayCalculator.calculateWorkingHours(
@@ -287,7 +287,9 @@ public class LeaveRequestService {
                 );
             }
 
-        } else if ("NONE".equalsIgnoreCase(balanceUnit)) {
+        }
+        else if ("NONE".equalsIgnoreCase(balanceUnit))
+        {
 
             requestedDays = leaveDayCalculator.calculateWorkingDays(
                     employee.getDepartment().getId(),
@@ -302,14 +304,14 @@ public class LeaveRequestService {
                 );
             }
 
-        } else {
+        }
+        else {
 
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "Unsupported leave balance unit: " + balanceUnit
             );
         }
-
 
 
         List<String> blockingStatuses = List.of(
@@ -319,14 +321,6 @@ public class LeaveRequestService {
                 "PARTIALLY_APPROVED"
         );
 
-//        boolean hasOverlap =
-//                leaveRequestRepository
-//                        .existsByEmployee_IdAndStatusInAndRequestedStartDateLessThanEqualAndRequestedEndDateGreaterThanEqual(
-//                                employee.getId(),
-//                                blockingStatuses,
-//                                request.getRequestedEndDate(),
-//                                request.getRequestedStartDate()
-//                        );
 
         boolean hasOverlap = false;
 
@@ -360,11 +354,12 @@ public class LeaveRequestService {
         entityManager.refresh(savedRequest);
 // 12. Return response
         return leaveRequestMapper.toResponse(savedRequest);
-        }
-        public LeaveRequestResponse getRequestById(Long requestId){
+    }
+
+    public LeaveRequestResponse getRequestById(Long requestId) {
         User currentUser = getAuthenticatedUser();
         LeaveRequest leaveRequest = leaveRequestRepository.findById(requestId)
-                .orElseThrow(()-> new ResponseStatusException(
+                .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "Leave request not found"
                 ));
@@ -374,207 +369,221 @@ public class LeaveRequestService {
                 .map(userRole -> userRole.getRole().getRoleCode())
                 .toList();
 
-            boolean isAdmin = roles.contains("ADMIN");
-            boolean isManager = roles.contains("MANAGER");
-            boolean isEmployee = roles.contains("EMPLOYEE");
+        boolean isAdmin = roles.contains("ADMIN");
+        boolean isManager = roles.contains("MANAGER");
+        boolean isEmployee = roles.contains("EMPLOYEE");
 
-            if (!isAdmin && !isManager && !isEmployee) {
-                throw new ResponseStatusException(
-                        HttpStatus.FORBIDDEN,
-                        "You are not authorized to view this leave request"
-                );}
-                // Admin can view requests across all departments
-                if (isAdmin) {
-                    return leaveRequestMapper.toResponse(leaveRequest);
-                }
-
-                Employee currentEmployee = currentUser.getEmployee();
-
-                if (currentEmployee == null || currentEmployee.getDepartment() == null) {
-                    throw new ResponseStatusException(
-                            HttpStatus.FORBIDDEN,
-                            "Your account is not associated with a department"
-                    );
-                }
-                if (leaveRequest.getEmployee().getDepartment() == null ||
-                        !currentEmployee.getDepartment().getId()
-                                .equals(leaveRequest.getEmployee().getDepartment().getId()))
-                 {
-                    throw new ResponseStatusException(
-                            HttpStatus.FORBIDDEN,
-                            "You can only view leave requests within your department"
-                    );
-                }
-
-            // An employee can view their own request or one they submitted
-            if (isEmployee && !isManager) {
-
-                boolean isRequestOwner = leaveRequest.getEmployee().getId()
-                        .equals(currentEmployee.getId());
-
-                boolean isSubmitter = leaveRequest.getSubmittedBy() != null
-                        && leaveRequest.getSubmittedBy().getId().equals(currentUser.getId());
-
-                if (!isRequestOwner && !isSubmitter) {
-                    throw new ResponseStatusException(
-                            HttpStatus.FORBIDDEN,
-                            "You can only view your own leave requests or requests you submitted"
-                    );
-                }
-            }
-
+        if (!isAdmin && !isManager && !isEmployee) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "You are not authorized to view this leave request"
+            );
+        }
+        // Admin can view requests across all departments
+        if (isAdmin) {
             return leaveRequestMapper.toResponse(leaveRequest);
         }
-        public List<LeaveRequestResponse> getMyRequests(){
+
+        Employee currentEmployee = currentUser.getEmployee();
+
+        if (currentEmployee == null || currentEmployee.getDepartment() == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Your account is not associated with a department"
+            );
+        }
+        if (leaveRequest.getEmployee().getDepartment() == null ||
+                !currentEmployee.getDepartment().getId()
+                        .equals(leaveRequest.getEmployee().getDepartment().getId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "You can only view leave requests within your department"
+            );
+        }
+
+        // An employee can view their own request or one they submitted
+        if (isEmployee && !isManager) {
+
+            boolean isRequestOwner = leaveRequest.getEmployee().getId()
+                    .equals(currentEmployee.getId());
+
+            boolean isSubmitter = leaveRequest.getSubmittedBy() != null
+                    && leaveRequest.getSubmittedBy().getId().equals(currentUser.getId());
+
+            if (!isRequestOwner && !isSubmitter) {
+                throw new ResponseStatusException(
+                        HttpStatus.FORBIDDEN,
+                        "You can only view your own leave requests or requests you submitted"
+                );
+            }
+        }
+
+        return leaveRequestMapper.toResponse(leaveRequest);
+    }
+
+    public List<LeaveRequestResponse> getMyRequests() {
         User currentUser = getAuthenticatedUser();
         Employee employee = currentUser.getEmployee();
 
-            if (employee == null) {
-                throw new ResponseStatusException(
-                        HttpStatus.FORBIDDEN,
-                        "Your account is not associated with an employee"
-                );
-            }
-            List<LeaveRequest> requests = leaveRequestRepository.findAllByEmployee_IdOrSubmittedBy_Id(employee.getId(), currentUser.getId());
-            return requests.stream()
-                    .map(leaveRequestMapper::toResponse)
-                    .toList();
+        if (employee == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Your account is not associated with an employee"
+            );
         }
-        public List<LeaveRequestResponse> getDepartmentRequests(){
+        List<LeaveRequest> requests = leaveRequestRepository.findAllByEmployee_IdOrSubmittedBy_Id(employee.getId(), currentUser.getId());
+        return requests.stream()
+                .map(leaveRequestMapper::toResponse)
+                .toList();
+    }
+
+    public List<LeaveRequestResponse> getDepartmentRequests() {
 
         User currentUser = getAuthenticatedUser();
         List<String> roles = userRoleRepository.findAllByUser_Id(currentUser.getId())
                 .stream()
                 .map(userRole -> userRole.getRole().getRoleCode())
                 .toList();
-            boolean isAdmin = roles.contains("ADMIN");
-            boolean isManager = roles.contains("MANAGER");
-            List<LeaveRequest> requests;
+        boolean isAdmin = roles.contains("ADMIN");
+        boolean isManager = roles.contains("MANAGER");
+        List<LeaveRequest> requests;
 
-            if (isAdmin) {
-                // Admin can view all leave requests
-                requests = leaveRequestRepository.findAll();
-            }else if (isManager){
-                Employee managerEmployee = currentUser.getEmployee();
-                if (managerEmployee == null
-                        || managerEmployee.getDepartment() == null) {
-                    throw new ResponseStatusException(
-                            HttpStatus.FORBIDDEN,
-                            "Manager is not assigned to a department"
-                    );
-                }
-                // Manager can only view requests from their department
-                requests = leaveRequestRepository.findAllByEmployee_Department_Id(
-                        managerEmployee.getDepartment().getId()
-                );
-            }else {
+        if (isAdmin) {
+            // Admin can view all leave requests
+            requests = leaveRequestRepository.findAll();
+        } else if (isManager) {
+            Employee managerEmployee = currentUser.getEmployee();
+            if (managerEmployee == null
+                    || managerEmployee.getDepartment() == null) {
                 throw new ResponseStatusException(
                         HttpStatus.FORBIDDEN,
-                        "Only managers and administrators can view department leave requests"
+                        "Manager is not assigned to a department"
                 );
             }
-            return requests.stream()
-                    .map(leaveRequestMapper::toResponse)
-                    .toList();
-        }
-public LeaveRequestResponse cancelRequest(Long requestId) {
-    User currentUser = getAuthenticatedUser();
-    LeaveRequest leaveRequest = leaveRequestRepository.findById(requestId)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Leave Request not found"));
-    List<String> roles = userRoleRepository.findAllByUser_Id(currentUser.getId())
-            .stream()
-            .map(UserRole::getRole)
-            .map(Role::getRoleCode)
-            .toList();
-
-
-    boolean isAdmin = roles.contains("ADMIN");
-    boolean isManager = roles.contains("MANAGER");
-    boolean isEmployee = roles.contains("EMPLOYEE");
-
-    if (!isAdmin && !isManager && !isEmployee) {
-        throw new ResponseStatusException(
-                HttpStatus.FORBIDDEN,
-                "You are not authorized to cancel leave requests"
-        );
-
-    }
-
-    if (!isAdmin){
-        Employee currentEmployee = currentUser.getEmployee();
-        if (currentEmployee == null
-                || currentEmployee.getDepartment() == null) {
+            // Manager can only view requests from their department
+            requests = leaveRequestRepository.findAllByEmployee_Department_Id(
+                    managerEmployee.getDepartment().getId()
+            );
+        } else {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
-                    "Your account is not associated with a department"
+                    "Only managers and administrators can view department leave requests"
             );
         }
-        if (isManager) {
+        return requests.stream()
+                .map(leaveRequestMapper::toResponse)
+                .toList();
+    }
 
-            if (leaveRequest.getEmployee().getDepartment() == null
-                    || !currentEmployee.getDepartment().getId()
-                    .equals(leaveRequest.getEmployee()
-                            .getDepartment().getId())) {
+    public LeaveRequestResponse cancelRequest(Long requestId) {
+        User currentUser = getAuthenticatedUser();
+        LeaveRequest leaveRequest = leaveRequestRepository.findById(requestId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Leave Request not found"));
+        List<String> roles = userRoleRepository.findAllByUser_Id(currentUser.getId())
+                .stream()
+                .map(UserRole::getRole)
+                .map(Role::getRoleCode)
+                .toList();
+
+
+        boolean isAdmin = roles.contains("ADMIN");
+        boolean isManager = roles.contains("MANAGER");
+        boolean isEmployee = roles.contains("EMPLOYEE");
+
+        if (!isAdmin && !isManager && !isEmployee) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "You are not authorized to cancel leave requests"
+            );
+
+        }
+
+        if (!isAdmin) {
+            Employee currentEmployee = currentUser.getEmployee();
+            if (currentEmployee == null
+                    || currentEmployee.getDepartment() == null) {
                 throw new ResponseStatusException(
                         HttpStatus.FORBIDDEN,
-                        "You can only cancel requests within your department"
+                        "Your account is not associated with a department"
                 );
             }
+            if (isManager) {
 
-        } else {
+                if (leaveRequest.getEmployee().getDepartment() == null
+                        || !currentEmployee.getDepartment().getId()
+                        .equals(leaveRequest.getEmployee()
+                                .getDepartment().getId())) {
+                    throw new ResponseStatusException(
+                            HttpStatus.FORBIDDEN,
+                            "You can only cancel requests within your department"
+                    );
+                }
 
-            boolean isOwner = leaveRequest.getEmployee().getId()
-                    .equals(currentEmployee.getId());
+            } else {
 
-            boolean isSubmitter = leaveRequest.getSubmittedBy() != null
-                    && leaveRequest.getSubmittedBy().getId()
-                    .equals(currentUser.getId());
+                boolean isOwner = leaveRequest.getEmployee().getId()
+                        .equals(currentEmployee.getId());
 
-            if (!isOwner && !isSubmitter) {
-                throw new ResponseStatusException(
-                        HttpStatus.FORBIDDEN,
-                        "You can only cancel your own requests or requests you submitted"
-                );
+                boolean isSubmitter = leaveRequest.getSubmittedBy() != null
+                        && leaveRequest.getSubmittedBy().getId()
+                        .equals(currentUser.getId());
+
+                if (!isOwner && !isSubmitter) {
+                    throw new ResponseStatusException(
+                            HttpStatus.FORBIDDEN,
+                            "You can only cancel your own requests or requests you submitted"
+                    );
+                }
             }
         }
-      }
-    String status = leaveRequest.getStatus();
-    if (!"SUBMITTED".equals(status)
-            && !"APPROVED".equals(status)
-            && !"PARTIALLY_APPROVED".equals(status)){
-        throw new ResponseStatusException(
-                HttpStatus.CONFLICT,
-                "This leave request cannot be cancelled"
-        );
-}
-    if ("APPROVED".equals(status)
-            || "PARTIALLY_APPROVED".equals(status)) {
-
-        LocalDate today = LocalDate.now(
-                ZoneId.of("Africa/Addis_Ababa")
-        );
-        if (leaveRequest.getApprovedStartDate() == null ||
-                !leaveRequest.getApprovedStartDate().isAfter(today)) {
+        String status = leaveRequest.getStatus();
+        if (!"SUBMITTED".equals(status)
+                && !"APPROVED".equals(status)
+                && !"PARTIALLY_APPROVED".equals(status)) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
-                    "Approved leave can only be cancelled before its start date"
+                    "This leave request cannot be cancelled"
             );
         }
-        if ("ANNUAL".equalsIgnoreCase(
-                leaveRequest.getLeaveType().getCode())) {
+        if ("APPROVED".equals(status)
+                || "PARTIALLY_APPROVED".equals(status)) {
 
-            leaveUsageService.reverseAnnualLeaveUsage(
-                    leaveRequest.getId(),
-                    currentUser,
-                    "Cancellation of leave request #" + requestId
+            LocalDate today = LocalDate.now(
+                    ZoneId.of("Africa/Addis_Ababa")
             );
-        }
-    }
-    leaveRequest.setStatus("CANCELLED");
-    leaveRequest.setCompletedAt(OffsetDateTime.now());
+            if (leaveRequest.getApprovedStartDate() == null ||
+                    !leaveRequest.getApprovedStartDate().isAfter(today)) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Approved leave can only be cancelled before its start date"
+                );
+            }
+//        if ("ANNUAL".equalsIgnoreCase(
+//                leaveRequest.getLeaveType().getCode())) {
+//
+//            leaveUsageService.reverseAnnualLeaveUsage(
+//                    leaveRequest.getId(),
+//                    currentUser,
+//                    "Cancellation of leave request #" + requestId
+//            );
+//        }
+            String balanceUnit = leaveRequest.getLeaveType().getBalanceUnit();
 
-    LeaveRequest savedRequest = leaveRequestRepository.save(leaveRequest);
-    return leaveRequestMapper.toResponse(savedRequest);
+            if ("DAYS".equalsIgnoreCase(balanceUnit)
+                    || "HOURS".equalsIgnoreCase(balanceUnit)) {
+
+                leaveUsageService.reverseLeaveUsage(
+                        leaveRequest.getId(),
+                        currentUser,
+                        "Cancellation of leave request #" + requestId
+                );
+            }
+        }
+        leaveRequest.setStatus("CANCELLED");
+        leaveRequest.setCompletedAt(OffsetDateTime.now());
+
+        LeaveRequest savedRequest = leaveRequestRepository.save(leaveRequest);
+        return leaveRequestMapper.toResponse(savedRequest);
 
     }
 }
