@@ -21,4 +21,11 @@ public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, Long
             Long submittedByUserId
     );
     List<LeaveRequest> findAllByEmployee_Department_Id(Long departmentId);
+
+    List<LeaveRequest> findAllByEmployee_IdAndStatusAndRequestedStartDateLessThanEqualAndRequestedEndDateGreaterThanEqual(
+            Long employeeId,
+            String status,
+            LocalDate attendanceDate,
+            LocalDate attendanceDate2
+    );
 }

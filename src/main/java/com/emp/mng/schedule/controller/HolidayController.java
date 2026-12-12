@@ -53,10 +53,11 @@ public class HolidayController {
     @GetMapping("/range")
     public ResponseEntity<List<HolidayResponse>> getHolidaysByDateRange(
             @RequestParam LocalDate startDate,
-            @RequestParam LocalDate endDate
+            @RequestParam LocalDate endDate,
+            @RequestParam(required = false) Long departmentId
     ) {
         return ResponseEntity.ok(
-                holidayService.getHolidaysByDateRange(startDate, endDate)
+                holidayService.getHolidaysByDateRange(startDate, endDate, departmentId)
         );
     }
 }

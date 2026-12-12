@@ -45,4 +45,20 @@ public interface HolidayRepository extends JpaRepository<Holiday, Long> {
             LocalDate startDate,
             LocalDate endDate
     );
+
+    @Query("""
+    SELECT h
+    FROM Holiday h
+    WHERE h.holidayDate BETWEEN :startDate AND :endDate
+      AND (
+          h.department IS NULL
+          OR h.department.id = :departmentId
+      )
+    ORDER BY h.holidayDate ASC
+""")
+    List<Holiday> findHolidaysForDepartment(
+            @Param("departmentId") Long departmentId,
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate
+    );
 }

@@ -8,6 +8,7 @@ import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalTime;
 
 @Getter
 @Setter
@@ -19,6 +20,10 @@ public class LeaveApprovalRequest {
     private LocalDate approvedStartDate;
 
     private LocalDate approvedEndDate;
+
+    private LocalTime approvedStartTime;
+
+    private LocalTime approvedEndTime;
 
     @Positive(message = "Approved days must be greater than zero")
     private BigDecimal approvedDays;

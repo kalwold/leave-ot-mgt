@@ -195,24 +195,33 @@ public class HolidayService {
     @Transactional(readOnly = true)
     public List<HolidayResponse> getHolidaysByDateRange(
             LocalDate startDate,
-            LocalDate endDate
+            LocalDate endDate,
+            Long departmentId
     ) {
         getAuthenticatedUser();
 
-        if (startDate == null || endDate == null
-                || endDate.isBefore(startDate)) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "A valid start date and end date are required"
-            );
+        if (startDate == null || endDate == null) {
+            throw new IllegalArgumentException("Start date and end date are required");
         }
 
-        return holidayRepository
-                .findAllByHolidayDateBetweenOrderByHolidayDateAsc(
-                        startDate,
-                        endDate
-                )
-                .stream()
+        if (endDate.isBefore(startDate)) {
+            throw new IllegalArgumentException("End date cannot be before start date");
+        }
+
+        List<Holiday> holidays;
+
+        if (departmentId != null) {
+            holidays = holidayRepository.findHolidaysForDepartment(
+                    departmentId, startDate, endDate
+            );
+        } else {
+            holidays = holidayRepository
+                    .findAllByHolidayDateBetweenOrderByHolidayDateAsc(
+                            startDate, endDate
+                    );
+        }
+
+        return holidays.stream()
                 .map(this::toResponse)
                 .toList();
     }

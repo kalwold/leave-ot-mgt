@@ -15,10 +15,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.Duration;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.LocalTime;
+import java.time.*;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -430,6 +427,84 @@ public class LeaveDayCalculator {
                     "Invalid leave date range"
             );
         }
+    }
+
+    public BigDecimal calculateAttendanceWorkingHours(
+            Long departmentId,
+            LocalDate attendanceDate,
+            OffsetDateTime clockInAt,
+            OffsetDateTime clockOutAt
+    ) {
+        if (clockInAt == null || clockOutAt == null) {
+            return null;
+        }
+
+        ZoneId zone = ZoneId.of("Africa/Addis_Ababa");
+
+        LocalDateTime clockIn = clockInAt
+                .atZoneSameInstant(zone)
+                .toLocalDateTime();
+
+        LocalDateTime clockOut = clockOutAt
+                .atZoneSameInstant(zone)
+                .toLocalDateTime();
+
+        if (!clockOut.isAfter(clockIn)) {
+            throw new IllegalArgumentException(
+                    "Clock-out must be after clock-in"
+            );
+        }
+        Map<Long, Map<Short, WorkScheduleDay>> scheduleDaysCache =
+                new HashMap<>();
+
+        Map<LocalDate, WorkSchedule> scheduleCache =
+                new HashMap<>();
+        WorkScheduleDay scheduleDay =
+                getScheduleDay(departmentId, attendanceDate,scheduleCache,scheduleDaysCache);
+
+        long totalMinutes = Duration.between(clockIn, clockOut).toMinutes();
+
+        long breakMinutes = 0;
+
+        if (scheduleDay.getBreakStartTime() != null
+                && scheduleDay.getBreakEndTime() != null) {
+
+            LocalDateTime breakStart =
+                    attendanceDate.atTime(scheduleDay.getBreakStartTime());
+
+            LocalDateTime breakEnd =
+                    attendanceDate.atTime(scheduleDay.getBreakEndTime());
+
+            if (!breakEnd.isAfter(breakStart)) {
+                breakEnd = breakEnd.plusDays(1);
+            }
+
+            LocalDateTime overlapStart =
+                    clockIn.isAfter(breakStart) ? clockIn : breakStart;
+
+            LocalDateTime overlapEnd =
+                    clockOut.isBefore(breakEnd) ? clockOut : breakEnd;
+
+            if (overlapEnd.isAfter(overlapStart)) {
+                breakMinutes = Duration.between(
+                        overlapStart,
+                        overlapEnd
+                ).toMinutes();
+            }
+
+        } else if (scheduleDay.getBreakMinutes() != null
+                && scheduleDay.getBreakMinutes() > 0) {
+
+            throw new IllegalStateException(
+                    "Break start and end times must be configured "
+                            + "to calculate attendance hours accurately"
+            );
+        }
+
+        long workingMinutes = totalMinutes - breakMinutes;
+
+        return BigDecimal.valueOf(workingMinutes)
+                .divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP);
     }
 }
 
