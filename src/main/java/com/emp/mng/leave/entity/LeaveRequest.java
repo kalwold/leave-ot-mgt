@@ -63,6 +63,11 @@ public class LeaveRequest {
     @Column(name = "requested_comp_hours", precision = 10, scale = 2)
     private BigDecimal requestedCompHours;
 
+    @Column(name = "approved_start_time")
+    private LocalTime approvedStartTime;
+
+    @Column(name = "approved_end_time")
+    private LocalTime approvedEndTime;
     @Column(name = "approved_comp_hours", precision = 10, scale = 2)
     private BigDecimal approvedCompHours;
 

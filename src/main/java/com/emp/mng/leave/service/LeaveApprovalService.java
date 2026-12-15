@@ -19,6 +19,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Locale;
 
@@ -142,6 +143,9 @@ public class LeaveApprovalService {
         LocalDate approvedStartDate = null;
         LocalDate approvedEndDate = null;
 
+        LocalTime approvedStartTime = null;
+        LocalTime approvedEndTime = null;
+
         boolean isDayBased =
                 "DAYS".equalsIgnoreCase(balanceUnit)
                         || "NONE".equalsIgnoreCase(balanceUnit);
@@ -190,21 +194,89 @@ public class LeaveApprovalService {
                     }
 
                 }
-                else {
 
-                    approvedCompHours =
-                            leaveRequest.getRequestedCompHours();
+                else {
+                    approvedCompHours = leaveRequest.getRequestedCompHours();
 
                     if (approvedCompHours == null
-                            || approvedCompHours.compareTo(
-                            BigDecimal.ZERO) <= 0) {
-
+                            || approvedCompHours.compareTo(BigDecimal.ZERO) <= 0) {
                         throw new ResponseStatusException(
                                 HttpStatus.BAD_REQUEST,
                                 "Requested compensatory hours are invalid"
                         );
                     }
+
+                    String compensatoryType =
+                            leaveRequest.getCompensatoryRequestType();
+
+                    if ("FULL_DAY".equalsIgnoreCase(compensatoryType)) {
+
+                        BigDecimal scheduledHours =
+                                leaveDayCalculator.calculateWorkingHours(
+                                        departmentId,
+                                        approvedStartDate,
+                                        approvedEndDate
+                                );
+
+                        if (approvedCompHours.compareTo(scheduledHours) != 0) {
+                            throw new ResponseStatusException(
+                                    HttpStatus.BAD_REQUEST,
+                                    "Full-day compensatory hours must equal scheduled working hours"
+                            );
+                        }
+
+                    } else {
+
+                        approvedStartTime = request.getApprovedStartTime() != null
+                                ? request.getApprovedStartTime()
+                                : leaveRequest.getRequestedStartTime();
+
+                        approvedEndTime = request.getApprovedEndTime() != null
+                                ? request.getApprovedEndTime()
+                                : leaveRequest.getRequestedEndTime();
+
+                        if (approvedStartDate.isEqual(approvedEndDate) == false
+                                || approvedStartTime == null
+                                || approvedEndTime == null
+                                || !approvedEndTime.isAfter(approvedStartTime)) {
+                            throw new ResponseStatusException(
+                                    HttpStatus.BAD_REQUEST,
+                                    "A valid approved time interval on one date is required"
+                            );
+                        }
+
+                        BigDecimal calculatedHours =
+                                leaveDayCalculator.calculateCustomWorkingHours(
+                                        approvedStartDate,
+                                        departmentId,
+
+                                        approvedStartTime,
+                                        approvedEndTime
+                                );
+
+                        if (approvedCompHours.compareTo(calculatedHours) != 0) {
+                            throw new ResponseStatusException(
+                                    HttpStatus.BAD_REQUEST,
+                                    "Approved compensatory hours must match the approved time interval"
+                            );
+                        }
+                    }
                 }
+//                else {
+//
+//                    approvedCompHours =
+//                            leaveRequest.getRequestedCompHours();
+//
+//                    if (approvedCompHours == null
+//                            || approvedCompHours.compareTo(
+//                            BigDecimal.ZERO) <= 0) {
+//
+//                        throw new ResponseStatusException(
+//                                HttpStatus.BAD_REQUEST,
+//                                "Requested compensatory hours are invalid"
+//                        );
+//                    }
+//                }
             }
 
             // ==========================================
@@ -256,38 +328,89 @@ public class LeaveApprovalService {
                         );
                     }
 
-                } else {
+                }
+                else
+                {
+                    String compensatoryType =
+                            leaveRequest.getCompensatoryRequestType();
 
-                    approvedCompHours =
-                            request.getApprovedCompHours();
+                    if ("FULL_DAY".equalsIgnoreCase(compensatoryType)) {
 
-                    if (approvedCompHours == null
-                            || approvedCompHours.compareTo(
-                            BigDecimal.ZERO) <= 0
-                            || approvedCompHours.compareTo(
-                            leaveRequest.getRequestedCompHours()) >= 0) {
+                        BigDecimal scheduledHours =
+                                leaveDayCalculator.calculateWorkingHours(
+                                        departmentId,
+                                        approvedStartDate,
+                                        approvedEndDate
+                                );
 
-                        throw new ResponseStatusException(
-                                HttpStatus.BAD_REQUEST,
-                                "Partial approval hours must be positive and less than requested hours"
-                        );
-                    }
-
-                    // Ensure approved hours do not exceed
-                    // scheduled working hours in the approved period.
-                    BigDecimal scheduledHours =
-                            leaveDayCalculator.calculateWorkingHours(
-                                    departmentId,
-                                    approvedStartDate,
-                                    approvedEndDate
+                        if (approvedCompHours.compareTo(scheduledHours) != 0) {
+                            throw new ResponseStatusException(
+                                    HttpStatus.BAD_REQUEST,
+                                    "Full-day approved hours must equal scheduled hours for the approved dates"
                             );
+                        }
 
-                    if (approvedCompHours.compareTo(scheduledHours) > 0) {
-                        throw new ResponseStatusException(
-                                HttpStatus.BAD_REQUEST,
-                                "Approved hours exceed scheduled working hours"
-                        );
+                    } else {
+
+                        approvedStartTime = request.getApprovedStartTime();
+                        approvedEndTime = request.getApprovedEndTime();
+
+                        if (!approvedStartDate.equals(approvedEndDate)
+                                || approvedStartTime == null
+                                || approvedEndTime == null
+                                || !approvedEndTime.isAfter(approvedStartTime)) {
+                            throw new ResponseStatusException(
+                                    HttpStatus.BAD_REQUEST,
+                                    "Valid approved start and end times are required"
+                            );
+                        }
+
+                        BigDecimal calculatedHours =
+                                leaveDayCalculator.calculateCustomWorkingHours(
+
+                                        approvedStartDate,
+                                        departmentId,
+                                        approvedStartTime,
+                                        approvedEndTime
+                                );
+
+                        if (approvedCompHours.compareTo(calculatedHours) != 0) {
+                            throw new ResponseStatusException(
+                                    HttpStatus.BAD_REQUEST,
+                                    "Approved compensatory hours must match the approved time interval"
+                            );
+                        }
                     }
+//                    approvedCompHours =
+//                            request.getApprovedCompHours();
+//
+//                    if (approvedCompHours == null
+//                            || approvedCompHours.compareTo(
+//                            BigDecimal.ZERO) <= 0
+//                            || approvedCompHours.compareTo(
+//                            leaveRequest.getRequestedCompHours()) >= 0) {
+//
+//                        throw new ResponseStatusException(
+//                                HttpStatus.BAD_REQUEST,
+//                                "Partial approval hours must be positive and less than requested hours"
+//                        );
+//                    }
+//
+//                    // Ensure approved hours do not exceed
+//                    // scheduled working hours in the approved period.
+//                    BigDecimal scheduledHours =
+//                            leaveDayCalculator.calculateWorkingHours(
+//                                    departmentId,
+//                                    approvedStartDate,
+//                                    approvedEndDate
+//                            );
+//
+//                    if (approvedCompHours.compareTo(scheduledHours) > 0) {
+//                        throw new ResponseStatusException(
+//                                HttpStatus.BAD_REQUEST,
+//                                "Approved hours exceed scheduled working hours"
+//                        );
+//                    }
                 }
             }
 
@@ -366,6 +489,15 @@ public class LeaveApprovalService {
             leaveRequest.setApprovedEndDate(approvedEndDate);
             leaveRequest.setApprovedDays(approvedDays);
             leaveRequest.setApprovedCompHours(approvedCompHours);
+            leaveRequest.setApprovedStartTime(approvedStartTime);
+            leaveRequest.setApprovedEndTime(approvedEndTime);
+//            leaveRequest.setApprovedStartTime(
+//                    leaveRequest.getRequestedStartTime()
+//            );
+//
+//            leaveRequest.setApprovedEndTime(
+//                    leaveRequest.getRequestedEndTime()
+//            );
 
         } else {
 
@@ -373,6 +505,8 @@ public class LeaveApprovalService {
             leaveRequest.setApprovedEndDate(null);
             leaveRequest.setApprovedDays(null);
             leaveRequest.setApprovedCompHours(null);
+            leaveRequest.setApprovedStartTime(null);
+            leaveRequest.setApprovedEndTime(null);
         }
 
         leaveRequestRepository.save(leaveRequest);
